@@ -95,11 +95,13 @@ public partial class SettingsViewModel : ObservableObject
 
     public const string ChangelogUrl = "https://github.com/tykx1373/DesktopPet/blob/main/CHANGELOG.md";
 
+    public const string ReadmeUrl = "https://github.com/tykx1373/DesktopPet#readme";
+
     [ObservableProperty]
     private bool _isCheckingUpdates;
 
     public string VersionText =>
-        $"版本 {typeof(SettingsViewModel).Assembly.GetName().Version?.ToString(3) ?? "1.7.0"}";
+        $"版本 {typeof(SettingsViewModel).Assembly.GetName().Version?.ToString(3) ?? "1.7.1"}";
 
     public string SettingsPath => _settings.FilePath;
 
@@ -558,6 +560,12 @@ public partial class SettingsViewModel : ObservableObject
     private void OpenChangelog()
     {
         OpenUrl(ChangelogUrl);
+    }
+
+    [RelayCommand]
+    private void OpenReadme()
+    {
+        OpenUrl(ReadmeUrl);
     }
 
     [RelayCommand]

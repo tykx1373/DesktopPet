@@ -29,7 +29,7 @@
   - 外观页：大小与帧率滑块 + 快捷预设按钮
   - 自定义页：导入 / 删除素材包；导入单个 PNG / JPG / BMP / GIF 作为自定义形象或点击动作；管理并删除任意动作（素材包动作可通过「恢复默认动作」找回）；每个素材包、形象和动作都支持「打开文件夹」定位资源
   - 系统页：开机自启、托盘说明、配置文件路径与「打开配置文件夹」
-  - 关于页：版本信息与「检查更新」「查看更新日志」、操作方式、项目与反馈（GitHub 仓库 / 提建议 / 反馈问题）、素材与许可声明
+  - 关于页：版本信息、「检查更新」「查看更新日志」、简短简介与项目链接（GitHub 仓库 / 使用说明 / 提建议 / 反馈问题）
 - 右键桌宠弹出深色快捷菜单：切换形象缩略图、自由活动、开机自启、打开设置、退出
 - 设置入口：右键桌宠 → 打开设置、托盘菜单、设置页（F1 仅在桌宠窗口聚焦时生效）；单击与连点只触发互动反应
 - 系统托盘常驻：右键菜单（显示 / 隐藏、打开设置、切换形象、自由活动、开机自启、退出），双击切换显示
@@ -173,14 +173,14 @@ dotnet publish DesktopPet.csproj -c Release -r win-x64 --self-contained true `
   -o dist/publish
 ```
 
-- 便携版：`dist/publish/DesktopPet.exe` 压缩为 `dist/DesktopPet-Portable-1.7.0-win-x64.zip`
+- 便携版：`dist/publish/DesktopPet.exe` 压缩为 `dist/DesktopPet-Portable-1.7.1-win-x64.zip`
 - 安装包（需安装 Inno Setup 6）：
 
 ```powershell
 & "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" installer\DesktopPet.iss
 ```
 
-生成 `dist/DesktopPet-Setup-1.7.0.exe`：为所有用户安装到 `C:\Program Files\DesktopPet`，创建开始菜单快捷方式，可选桌面快捷方式与开机自启，带卸载项。
+生成 `dist/DesktopPet-Setup-1.7.1.exe`：为所有用户安装到 `C:\Program Files\DesktopPet`，创建开始菜单快捷方式，可选桌面快捷方式与开机自启，带卸载项。
 
 - 素材包（另行分发，**不在本仓库内**）：`dist/DesktopPet-PetPack-1.0.0.zip`。
 

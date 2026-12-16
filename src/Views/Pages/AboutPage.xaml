@@ -8,7 +8,7 @@
                        FontSize="26"
                        FontWeight="SemiBold"
                        Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-            <TextBlock Text="版本信息、操作方式与素材许可"
+            <TextBlock Text="版本信息与相关链接"
                        Margin="0,4,0,0"
                        Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
 
@@ -49,76 +49,18 @@
 
             <ui:Card Padding="18" Margin="0,12,0,0">
                 <StackPanel>
-                    <TextBlock Text="说明"
+                    <TextBlock Text="简介"
                                FontSize="15"
                                FontWeight="SemiBold"
                                Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                     <TextBlock Margin="0,6,0,0"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                TextWrapping="Wrap"
-                               Text="本程序是一款通用 2D 桌面宠物，基于 C# / .NET 10 / WPF 构建，程序本身不内置任何第三方角色素材。支持素材包（.zip）导入、自定义图片 / GIF、点击随机反应与打开资源文件夹、眼神 / 眨眼 / 长序列动画与音效、托盘常驻和开机自启。首次使用请在「自定义」页导入素材包或自定义形象。" />
-                </StackPanel>
-            </ui:Card>
-
-            <ui:Card Padding="18" Margin="0,12,0,0">
-                <StackPanel>
-                    <TextBlock Text="操作方式"
-                               FontSize="15"
-                               FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                    <Grid Margin="0,8,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="76" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-
-                        <TextBlock Grid.Row="0" Text="单击" FontSize="12" Margin="0,0,0,5" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                        <TextBlock Grid.Row="0" Grid.Column="1" Text="触发随机互动反应，可以连续点击切换" FontSize="12" Margin="0,0,0,5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-
-                        <TextBlock Grid.Row="1" Text="按住拖动" FontSize="12" Margin="0,0,0,5" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                        <TextBlock Grid.Row="1" Grid.Column="1" Text="移动桌宠位置，松手后原地停留一会儿" FontSize="12" Margin="0,0,0,5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-
-                        <TextBlock Grid.Row="2" Text="右键" FontSize="12" Margin="0,0,0,5" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                        <TextBlock Grid.Row="2" Grid.Column="1" Text="快捷菜单：切换形象、打开设置、自由活动、开机自启、退出" FontSize="12" Margin="0,0,0,5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-
-                        <TextBlock Grid.Row="3" Text="托盘图标" FontSize="12" Margin="0,0,0,5" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                        <TextBlock Grid.Row="3" Grid.Column="1" Text="双击显示 / 隐藏桌宠，右键可切换形象、打开设置等" FontSize="12" Margin="0,0,0,5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-
-                        <TextBlock Grid.Row="4" Text="点击穿透" FontSize="12" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                        <TextBlock Grid.Row="4" Grid.Column="1" Text="桌宠透明区域的点击会穿透到桌面" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                    </Grid>
-                </StackPanel>
-            </ui:Card>
-
-            <ui:Card Padding="18" Margin="0,12,0,0">
-                <StackPanel>
-                    <TextBlock Text="素材与许可"
-                               FontSize="15"
-                               FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                               Text="通用 2D 桌面宠物：单击互动、按住拖动、右键菜单、托盘常驻。程序本身不内置任何第三方素材，请在「自定义」页导入素材包（.zip）或自定义图片 / GIF；导入素材的版权归各自权利人所有，仅供个人非商业使用。" />
                     <TextBlock Margin="0,6,0,0"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                TextWrapping="Wrap"
-                               Text="程序本身不内置任何第三方角色素材；角色形象、动作与音频均来自用户自行导入的素材包（.zip）或自定义导入。导入素材的著作权及相关权利归各自权利人所有，与本程序作者无关。" />
-                    <TextBlock Margin="0,6,0,0"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                               TextWrapping="Wrap"
-                               Text="请仅将导入的素材用于个人学习、研究、欣赏等非商业用途，请勿用于商业用途、二次分发或公域传播；如需公开发布或商业使用，请先取得权利人的合法授权。" />
-                    <TextBlock Margin="0,6,0,0"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                               TextWrapping="Wrap"
-                               Text="若权利人认为相关素材侵犯了您的合法权益，请通过下方 GitHub Issues 联系我们，我们会尽快核实并处理。" />
-                    <TextBlock Margin="0,6,0,0"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                               TextWrapping="Wrap"
-                               Text="程序代码采用 GPL-3.0 许可证（详见 LICENSE），该许可仅适用于代码，不覆盖任何第三方角色素材与音频。" />
+                               Text="完整使用说明、素材包格式、许可与致谢请查看 GitHub 仓库。" />
                 </StackPanel>
             </ui:Card>
 
@@ -129,16 +71,16 @@
                                FontWeight="SemiBold"
                                Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                     <TextBlock Margin="0,6,0,0"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                               TextWrapping="Wrap"
-                               Text="项目已开源在 GitHub，欢迎 Star、提交 Issue 或 Pull Request。使用建议、Bug 反馈以及素材相关下架问题都可以通过 GitHub Issues 提交。" />
-                    <TextBlock Margin="0,6,0,0"
                                FontSize="12"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                Text="github.com/tykx1373/DesktopPet" />
                     <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
                         <Button Content="GitHub 仓库"
                                 Command="{Binding OpenRepositoryCommand}"
+                                Padding="14,6"
+                                Margin="0,0,8,0" />
+                        <Button Content="使用说明"
+                                Command="{Binding OpenReadmeCommand}"
                                 Padding="14,6"
                                 Margin="0,0,8,0" />
                         <Button Content="提建议 / 反馈问题"
