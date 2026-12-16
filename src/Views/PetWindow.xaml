@@ -3,10 +3,12 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         Title="桌面宠物"
-        Width="480" Height="480"
+        Width="{Binding WindowSize, FallbackValue=296}"
+        Height="{Binding WindowSize, FallbackValue=296}"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="False"
-        Topmost="True" WindowStartupLocation="Manual">
+        Topmost="True" WindowStartupLocation="Manual"
+        AllowDrop="True" DragOver="OnFileDragOver" Drop="OnFileDrop">
     <Grid Background="Transparent">
         <Image x:Name="PetImage"
                Width="{Binding DisplayHeight}"
@@ -15,7 +17,7 @@
                VerticalAlignment="Center"
                Stretch="Uniform"
                Cursor="Hand"
-               RenderOptions.BitmapScalingMode="HighQuality"
+               RenderOptions.BitmapScalingMode="Linear"
                Source="{Binding CurrentFrame}"
                RenderTransformOrigin="0.5,0.5"
                ToolTipService.InitialShowDelay="450"
@@ -28,13 +30,33 @@
                MouseWheel="OnPetMouseWheel"
                LostMouseCapture="OnPetLostMouseCapture">
             <Image.RenderTransform>
-                <TransformGroup>
-                    <ScaleTransform ScaleX="{Binding RenderScaleX}" ScaleY="{Binding ScaleY}" />
-                    <RotateTransform Angle="{Binding Angle}" />
-                    <TranslateTransform X="{Binding OffsetX}" Y="{Binding OffsetY}" />
-                </TransformGroup>
+                <MatrixTransform Matrix="{Binding TransformMatrix}" />
             </Image.RenderTransform>
         </Image>
+
+        <Popup x:Name="BubblePopup"
+               PlacementTarget="{Binding ElementName=PetImage}"
+               Placement="Top"
+               AllowsTransparency="True"
+               StaysOpen="True"
+               Focusable="False"
+               IsHitTestVisible="False"
+               PopupAnimation="Fade"
+               IsOpen="{Binding BubbleVisible, Mode=OneWay}">
+            <Border Background="#F52B2B33"
+                    BorderBrush="#40FFFFFF"
+                    BorderThickness="1"
+                    CornerRadius="12"
+                    Padding="12,7"
+                    Margin="0,0,0,10"
+                    MaxWidth="240">
+                <TextBlock Text="{Binding BubbleText}"
+                           Foreground="#F2F2F5"
+                           FontSize="13"
+                           TextWrapping="Wrap"
+                           TextAlignment="Center" />
+            </Border>
+        </Popup>
 
         <Popup x:Name="PetMenuPopup"
                Placement="MousePoint"
@@ -180,6 +202,10 @@
                     <Button Style="{StaticResource MenuRowStyle}"
                             Click="OnInteractMenuClick">
                         <TextBlock Text="互动一下" FontSize="13" />
+                    </Button>
+                    <Button Style="{StaticResource MenuRowStyle}"
+                            Click="OnHideMenuClick">
+                        <TextBlock Text="隐藏桌宠" FontSize="13" />
                     </Button>
                     <Button Style="{StaticResource MenuRowStyle}"
                             Command="{Binding OpenSettingsCommand}"

@@ -1,0 +1,132 @@
+<UserControl x:Class="DesktopPet.Views.Pages.ReminderPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="28,4,28,20">
+            <TextBlock Text="提醒"
+                       FontSize="26"
+                       FontWeight="SemiBold"
+                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+            <TextBlock Text="气泡台词、喝水提醒与久坐提醒"
+                       Margin="0,4,0,0"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+
+            <ui:Card Padding="18" Margin="0,16,0,0">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="点击气泡"
+                                       FontSize="15"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                            <TextBlock Text="点击桌宠时有概率弹出一句短台词；提醒触发时也会通过气泡显示提示"
+                                       Margin="0,4,0,0"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ui:ToggleSwitch Grid.Column="1"
+                                         VerticalAlignment="Center"
+                                         IsChecked="{Binding BubbleEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    </Grid>
+                    <TextBlock Text="气泡台词（每行一条）"
+                               Margin="0,12,0,0"
+                               FontSize="13"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                    <TextBox Text="{Binding BubbleLinesText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             Margin="0,6,0,0"
+                             Height="120"
+                             AcceptsReturn="True"
+                             TextWrapping="Wrap"
+                             VerticalScrollBarVisibility="Auto"
+                             VerticalContentAlignment="Top"
+                             Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                </StackPanel>
+            </ui:Card>
+
+            <ui:Card Padding="18" Margin="0,12,0,0">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="喝水提醒"
+                                       FontSize="15"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                            <TextBlock Text="每隔设定时间弹出喝水气泡、做动作，并在开启互动音效时播放提示音"
+                                       Margin="0,4,0,0"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ui:ToggleSwitch Grid.Column="1"
+                                         VerticalAlignment="Center"
+                                         IsChecked="{Binding WaterReminderEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    </Grid>
+                    <Grid Margin="0,12,0,0" IsEnabled="{Binding WaterReminderEnabled}">
+                        <TextBlock Text="提醒间隔"
+                                   FontSize="13"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                        <TextBlock Text="{Binding WaterIntervalMinutes, StringFormat={}{0:F0} 分钟}"
+                                   HorizontalAlignment="Right"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    </Grid>
+                    <Slider Margin="0,8,0,0"
+                            Minimum="5"
+                            Maximum="180"
+                            SmallChange="5"
+                            LargeChange="15"
+                            IsMoveToPointEnabled="True"
+                            IsEnabled="{Binding WaterReminderEnabled}"
+                            Value="{Binding WaterIntervalMinutes, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                </StackPanel>
+            </ui:Card>
+
+            <ui:Card Padding="18" Margin="0,12,0,0">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="久坐提醒"
+                                       FontSize="15"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                            <TextBlock Text="每隔设定时间提醒起来活动一下，同样会配合气泡、动作与提示音"
+                                       Margin="0,4,0,0"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ui:ToggleSwitch Grid.Column="1"
+                                         VerticalAlignment="Center"
+                                         IsChecked="{Binding SitReminderEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    </Grid>
+                    <Grid Margin="0,12,0,0" IsEnabled="{Binding SitReminderEnabled}">
+                        <TextBlock Text="提醒间隔"
+                                   FontSize="13"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                        <TextBlock Text="{Binding SitIntervalMinutes, StringFormat={}{0:F0} 分钟}"
+                                   HorizontalAlignment="Right"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    </Grid>
+                    <Slider Margin="0,8,0,0"
+                            Minimum="10"
+                            Maximum="240"
+                            SmallChange="5"
+                            LargeChange="15"
+                            IsMoveToPointEnabled="True"
+                            IsEnabled="{Binding SitReminderEnabled}"
+                            Value="{Binding SitIntervalMinutes, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                </StackPanel>
+            </ui:Card>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

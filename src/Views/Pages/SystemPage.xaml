@@ -40,7 +40,7 @@
                                FontSize="15"
                                FontWeight="SemiBold"
                                Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                    <TextBlock Text="程序启动后常驻系统托盘：双击托盘图标可显示 / 隐藏桌宠；右键菜单可切换形象、打开设置、开关自由活动与开机自启，或退出程序。关闭设置窗口只会隐藏窗口，不会退出程序。"
+                    <TextBlock Text="程序启动后常驻系统托盘：双击托盘图标打开设置；右键菜单可显示 / 隐藏桌宠、切换形象、打开设置、开关自由活动与开机自启，或退出程序。关闭设置窗口只会隐藏窗口，不会退出程序。"
                                Margin="0,6,0,0"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                TextWrapping="Wrap" />
@@ -67,6 +67,28 @@
                             HorizontalAlignment="Left"
                             Padding="14,6"
                             Margin="0,12,0,0" />
+                </StackPanel>
+            </ui:Card>
+
+            <ui:Card Padding="18" Margin="0,12,0,0">
+                <StackPanel>
+                    <TextBlock Text="备份与迁移"
+                               FontSize="15"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                    <TextBlock Text="把当前设置、素材包与自定义素材打包成一个 .zip，方便备份或换电脑迁移（不包含日志与内置资源）。恢复时会覆盖同名设置与素材，备份中没有的内容会保留。"
+                               Margin="0,6,0,0"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                        <Button Content="导出备份…"
+                                Command="{Binding ExportBackupCommand}"
+                                Padding="14,6"
+                                Margin="0,0,8,0" />
+                        <Button Content="从备份恢复…"
+                                Command="{Binding RestoreBackupCommand}"
+                                Padding="14,6" />
+                    </StackPanel>
                 </StackPanel>
             </ui:Card>
 

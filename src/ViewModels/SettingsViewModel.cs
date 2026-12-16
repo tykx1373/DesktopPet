@@ -4,6 +4,7 @@ using System.IO;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DesktopPet.Models;
 using DesktopPet.Services;
 
 namespace DesktopPet.ViewModels;
@@ -17,6 +18,8 @@ public partial class SettingsViewModel : ObservableObject
     private readonly ShellService _shell;
     private readonly FileDialogService _dialogs;
     private readonly UpdateService _updates;
+    private readonly AdvancedPackBuilder _advancedPackBuilder;
+    private readonly BackupService _backupService;
     private readonly Action _openSettings;
     private readonly Action _exit;
     private readonly Action? _onAssetsChanged;
@@ -44,6 +47,30 @@ public partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _autoRotateEnabled;
+
+    [ObservableProperty]
+    private bool _autoDockEnabled;
+
+    [ObservableProperty]
+    private double _autoDockDelaySeconds;
+
+    [ObservableProperty]
+    private bool _bubbleEnabled;
+
+    [ObservableProperty]
+    private string _bubbleLinesText = "";
+
+    [ObservableProperty]
+    private bool _waterReminderEnabled;
+
+    [ObservableProperty]
+    private double _waterIntervalMinutes;
+
+    [ObservableProperty]
+    private bool _sitReminderEnabled;
+
+    [ObservableProperty]
+    private double _sitIntervalMinutes;
 
     private string _selectedPetId;
 
@@ -107,7 +134,7 @@ public partial class SettingsViewModel : ObservableObject
     private bool _isCheckingUpdates;
 
     public string VersionText =>
-        $"版本 {typeof(SettingsViewModel).Assembly.GetName().Version?.ToString(3) ?? "1.9.0"}";
+        $"版本 {typeof(SettingsViewModel).Assembly.GetName().Version?.ToString(3) ?? "1.10.0"}";
 
     public string SettingsPath => _settings.FilePath;
 
@@ -120,6 +147,8 @@ public partial class SettingsViewModel : ObservableObject
         ShellService shell,
         FileDialogService dialogs,
         UpdateService updates,
+        AdvancedPackBuilder advancedPackBuilder,
+        BackupService backupService,
         Action openSettings,
         Action exit,
         Action? onAssetsChanged = null)
@@ -131,6 +160,8 @@ public partial class SettingsViewModel : ObservableObject
         _shell = shell;
         _dialogs = dialogs;
         _updates = updates;
+        _advancedPackBuilder = advancedPackBuilder;
+        _backupService = backupService;
         _openSettings = openSettings;
         _exit = exit;
         _onAssetsChanged = onAssetsChanged;
@@ -143,6 +174,14 @@ public partial class SettingsViewModel : ObservableObject
         _soundEnabled = settings.Current.SoundEnabled;
         _autoInteractEnabled = settings.Current.AutoInteractEnabled;
         _autoRotateEnabled = settings.Current.AutoRotateEnabled;
+        _autoDockEnabled = settings.Current.AutoDockEnabled;
+        _autoDockDelaySeconds = settings.Current.AutoDockDelaySeconds;
+        _bubbleEnabled = settings.Current.BubbleEnabled;
+        _bubbleLinesText = string.Join(Environment.NewLine, settings.Current.BubbleLines ?? []);
+        _waterReminderEnabled = settings.Current.WaterReminderEnabled;
+        _waterIntervalMinutes = settings.Current.WaterIntervalMinutes;
+        _sitReminderEnabled = settings.Current.SitReminderEnabled;
+        _sitIntervalMinutes = settings.Current.SitIntervalMinutes;
 
         var current = _library.Pets.FirstOrDefault(p => p.Id == settings.Current.SelectedPetId) ?? _library.Pets.FirstOrDefault();
         _selectedPetId = current?.Id ?? settings.Current.SelectedPetId;
@@ -288,6 +327,58 @@ public partial class SettingsViewModel : ObservableObject
         _settings.ApplyChange();
     }
 
+    partial void OnAutoDockEnabledChanged(bool value)
+    {
+        _settings.Current.AutoDockEnabled = value;
+        _settings.ApplyChange();
+    }
+
+    partial void OnAutoDockDelaySecondsChanged(double value)
+    {
+        _settings.Current.AutoDockDelaySeconds = value;
+        _settings.ApplyChange();
+    }
+
+    partial void OnBubbleEnabledChanged(bool value)
+    {
+        _settings.Current.BubbleEnabled = value;
+        _settings.ApplyChange();
+    }
+
+    partial void OnBubbleLinesTextChanged(string value)
+    {
+        _settings.Current.BubbleLines = value
+            .Replace("\r\n", "\n")
+            .Replace('\r', '\n')
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .ToList();
+        _settings.ApplyChange();
+    }
+
+    partial void OnWaterReminderEnabledChanged(bool value)
+    {
+        _settings.Current.WaterReminderEnabled = value;
+        _settings.ApplyChange();
+    }
+
+    partial void OnWaterIntervalMinutesChanged(double value)
+    {
+        _settings.Current.WaterIntervalMinutes = Math.Clamp(value, 5, 180);
+        _settings.ApplyChange();
+    }
+
+    partial void OnSitReminderEnabledChanged(bool value)
+    {
+        _settings.Current.SitReminderEnabled = value;
+        _settings.ApplyChange();
+    }
+
+    partial void OnSitIntervalMinutesChanged(double value)
+    {
+        _settings.Current.SitIntervalMinutes = Math.Clamp(value, 10, 240);
+        _settings.ApplyChange();
+    }
+
     [RelayCommand]
     private void SelectPet(string? id)
     {
@@ -326,18 +417,98 @@ public partial class SettingsViewModel : ObservableObject
             return;
         }
 
+        ImportPackFromPath(path);
+    }
+
+    public bool ImportPackFromPath(string path)
+    {
         try
         {
+            if (!File.Exists(path))
+            {
+                throw new FileNotFoundException("找不到素材包文件", path);
+            }
+
+            var info = PackService.TryReadPackInfo(path);
+            if (info != null && !string.IsNullOrWhiteSpace(info.Id))
+            {
+                var existing = _manager.LoadPacks().FirstOrDefault(p => p.Manifest.Id == info.Id);
+                if (existing.Manifest != null)
+                {
+                    var oldVersion = string.IsNullOrWhiteSpace(existing.Manifest.Version) ? "?" : existing.Manifest.Version;
+                    var newVersion = string.IsNullOrWhiteSpace(info.Version) ? "?" : info.Version;
+                    var oldName = string.IsNullOrWhiteSpace(existing.Manifest.Name) ? info.Id : existing.Manifest.Name;
+                    var newName = string.IsNullOrWhiteSpace(info.Name) ? oldName : info.Name;
+                    string prompt;
+                    if (TryParseVersion(newVersion, out var nv) && TryParseVersion(oldVersion, out var ov) && nv > ov)
+                    {
+                        prompt = $"检测到素材包「{newName}」有新版本：v{oldVersion} → v{newVersion}。\n\n是否用新版本覆盖导入？";
+                    }
+                    else if (TryParseVersion(newVersion, out nv) && TryParseVersion(oldVersion, out ov) && nv < ov)
+                    {
+                        prompt = $"已安装素材包「{oldName}」v{oldVersion}，压缩包版本为 v{newVersion}（更低）。\n\n继续导入会覆盖现有版本，是否继续？";
+                    }
+                    else
+                    {
+                        prompt = $"已安装相同 ID 的素材包「{oldName}」（现有 v{oldVersion}，压缩包 v{newVersion}）。\n\n继续导入会覆盖现有版本，是否继续？";
+                    }
+
+                    var confirm = MessageBox.Show(prompt, "素材包版本检查", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                    if (confirm != MessageBoxResult.Yes)
+                    {
+                        StatusMessage = "已取消导入素材包";
+                        LogService.Info($"取消导入素材包：id={info.Id}，现有 v{oldVersion}，压缩包 v{newVersion}");
+                        return false;
+                    }
+                }
+            }
+
             var packId = _manager.ImportPack(path);
             _settings.ApplyChange();
             RebuildCollections();
             var name = Packs.FirstOrDefault(p => p.Id == packId)?.Name ?? "素材包";
-            StatusMessage = $"已导入素材包：{name}";
+            var versionText = info != null && !string.IsNullOrWhiteSpace(info.Version) ? $"（v{info.Version}）" : "";
+            StatusMessage = $"已导入素材包：{name}{versionText}";
+            LogService.Info($"导入素材包（界面流程）：id={packId}，版本={info?.Version ?? "未知"}，文件={Path.GetFileName(path)}");
             _onAssetsChanged?.Invoke();
+            return true;
         }
         catch (Exception ex)
         {
             ShowError("导入素材包失败", ex);
+            return false;
+        }
+    }
+
+    private static bool TryParseVersion(string? text, out Version version)
+    {
+        version = new Version(0, 0);
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return false;
+        }
+
+        return Version.TryParse(text.Trim().TrimStart('v', 'V'), out version!);
+    }
+
+    public bool RunAdvancedImport(AdvancedPackRequest request)
+    {
+        try
+        {
+            var result = _advancedPackBuilder.Build(request);
+            _settings.ApplyChange();
+            RebuildCollections();
+            StatusMessage = result.ZipPath == null
+                ? $"已高级导入形象：{result.PackName}（{result.FrameCount} 张基础帧，{result.ReactionCount} 个动作）"
+                : $"已高级导入形象：{result.PackName}，并导出素材包：{result.ZipPath}";
+            LogService.Info($"高级导入完成：pack={result.PackId}，名称={result.PackName}，基础帧={result.FrameCount}，动作={result.ReactionCount}，zip={result.ZipPath ?? "无"}");
+            _onAssetsChanged?.Invoke();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            ShowError("高级导入失败", ex);
+            return false;
         }
     }
 
@@ -381,8 +552,18 @@ public partial class SettingsViewModel : ObservableObject
             return;
         }
 
+        ImportPetFromPath(path);
+    }
+
+    public bool ImportPetFromPath(string path)
+    {
         try
         {
+            if (!File.Exists(path))
+            {
+                throw new FileNotFoundException("找不到图片或 GIF 文件", path);
+            }
+
             var id = _manager.ImportPet(path);
             _selectedPetId = id;
             _settings.Current.SelectedPetId = id;
@@ -392,11 +573,34 @@ public partial class SettingsViewModel : ObservableObject
             var name = _library.Pets.FirstOrDefault(p => p.Id == id)?.Name ?? "自定义形象";
             StatusMessage = $"已导入自定义形象：{name}";
             _onAssetsChanged?.Invoke();
+            return true;
         }
         catch (Exception ex)
         {
             ShowError("导入形象失败", ex);
+            return false;
         }
+    }
+
+    public bool ImportDroppedFile(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+        {
+            return false;
+        }
+
+        var ext = Path.GetExtension(path).ToLowerInvariant();
+        if (ext == ".zip")
+        {
+            return ImportPackFromPath(path);
+        }
+
+        if (ext is ".png" or ".jpg" or ".jpeg" or ".bmp" or ".gif")
+        {
+            return ImportPetFromPath(path);
+        }
+
+        return false;
     }
 
     [RelayCommand]
@@ -551,6 +755,92 @@ public partial class SettingsViewModel : ObservableObject
     {
         LogService.Error($"{title}：{ex.Message}", ex);
         MessageBox.Show(ex.Message, title, MessageBoxButton.OK, MessageBoxImage.Warning);
+    }
+
+    [RelayCommand]
+    private void ExportBackup()
+    {
+        var defaultName = $"DesktopPet-Backup-{DateTime.Now:yyyyMMdd-HHmm}.zip";
+        var path = _dialogs.SaveZipFile(defaultName);
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return;
+        }
+
+        try
+        {
+            _backupService.Export(path);
+            StatusMessage = $"已导出备份：{path}";
+            LogService.Info($"导出备份：{path}");
+            MessageBox.Show($"备份已导出到：\n{path}", "导出备份", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            ShowError("导出备份失败", ex);
+        }
+    }
+
+    [RelayCommand]
+    private void RestoreBackup()
+    {
+        var path = _dialogs.PickBackupFile();
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return;
+        }
+
+        var confirm = MessageBox.Show(
+            "恢复备份会覆盖当前设置，以及备份中同名的素材包和自定义素材（备份中没有的内容会保留）。\n\n是否继续？",
+            "恢复备份",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+        if (confirm != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        try
+        {
+            var result = _backupService.Restore(path);
+            _settings.Load();
+            _manager.Initialize();
+            SyncFromSettings();
+            RebuildCollections();
+            _settings.ApplyChange();
+            _onAssetsChanged?.Invoke();
+            StatusMessage = $"已从备份恢复：素材包文件 {result.PackFiles} 个，自定义素材文件 {result.CustomFiles} 个";
+            LogService.Info($"恢复备份完成：{path}，设置={result.HasSettings}，素材包文件={result.PackFiles}，自定义文件={result.CustomFiles}");
+            MessageBox.Show("备份已恢复，设置与素材已重新加载。", "恢复备份", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            ShowError("恢复备份失败", ex);
+        }
+    }
+
+    private void SyncFromSettings()
+    {
+        var s = _settings.Current;
+        WanderEnabled = s.WanderEnabled;
+        WanderSpeed = s.WanderSpeed;
+        DisplayHeight = s.DisplayHeight;
+        Fps = s.Fps;
+        SoundEnabled = s.SoundEnabled;
+        AutoInteractEnabled = s.AutoInteractEnabled;
+        AutoRotateEnabled = s.AutoRotateEnabled;
+        AutoDockEnabled = s.AutoDockEnabled;
+        AutoDockDelaySeconds = s.AutoDockDelaySeconds;
+        BubbleEnabled = s.BubbleEnabled;
+        BubbleLinesText = string.Join(Environment.NewLine, s.BubbleLines ?? []);
+        WaterReminderEnabled = s.WaterReminderEnabled;
+        WaterIntervalMinutes = s.WaterIntervalMinutes;
+        SitReminderEnabled = s.SitReminderEnabled;
+        SitIntervalMinutes = s.SitIntervalMinutes;
+        AutoStart = _autoStartService.IsEnabled();
+        var current = _library.Pets.FirstOrDefault(p => p.Id == s.SelectedPetId) ?? _library.Pets.FirstOrDefault();
+        _selectedPetId = current?.Id ?? s.SelectedPetId;
+        s.SelectedPetId = _selectedPetId;
+        OnPropertyChanged(nameof(SelectedPetId));
     }
 
     [RelayCommand]

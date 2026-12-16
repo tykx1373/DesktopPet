@@ -95,6 +95,10 @@ public sealed class SettingsService
         Current.WanderSpeed = Math.Clamp(Current.WanderSpeed, 60, 400);
         Current.DisplayHeight = Math.Clamp(Current.DisplayHeight, 100, 400);
         Current.Fps = Math.Clamp(Current.Fps, 8, 30);
+        Current.AutoDockDelaySeconds = Math.Clamp(Current.AutoDockDelaySeconds, 3, 120);
+        Current.BubbleLines ??= [];
+        Current.WaterIntervalMinutes = Math.Clamp(Current.WaterIntervalMinutes, 5, 240);
+        Current.SitIntervalMinutes = Math.Clamp(Current.SitIntervalMinutes, 5, 240);
         Current.SelectedPetId ??= "";
 
         Current.RemovedReactionIds ??= [];

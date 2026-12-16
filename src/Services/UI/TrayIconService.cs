@@ -79,7 +79,7 @@ public sealed class TrayIconService : IDisposable
             Visible = true,
             ContextMenuStrip = _menu,
         };
-        _notifyIcon.DoubleClick += (_, _) => togglePet();
+        _notifyIcon.DoubleClick += (_, _) => showSettings();
 
         SyncMenu();
     }

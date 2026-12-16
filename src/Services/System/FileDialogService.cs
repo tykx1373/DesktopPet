@@ -1,4 +1,5 @@
 using Microsoft.Win32;
+using Forms = System.Windows.Forms;
 
 namespace DesktopPet.Services;
 
@@ -25,6 +26,55 @@ public sealed class FileDialogService
             Filter = "素材包 (*.zip)|*.zip|所有文件 (*.*)|*.*",
             Multiselect = false,
             CheckFileExists = true,
+        };
+        return dialog.ShowDialog() == true ? dialog.FileName : null;
+    }
+
+    public string? PickFolder(string title)
+    {
+        using var dialog = new Forms.FolderBrowserDialog
+        {
+            Description = title,
+            UseDescriptionForTitle = true,
+            ShowNewFolderButton = false,
+        };
+        return dialog.ShowDialog() == Forms.DialogResult.OK ? dialog.SelectedPath : null;
+    }
+
+    public string? PickWavFile()
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "选择 WAV 音效",
+            Filter = "WAV 音频 (*.wav)|*.wav|所有文件 (*.*)|*.*",
+            Multiselect = false,
+            CheckFileExists = true,
+        };
+        return dialog.ShowDialog() == true ? dialog.FileName : null;
+    }
+
+    public string? PickBackupFile()
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "选择备份文件",
+            Filter = "备份文件 (*.zip)|*.zip|所有文件 (*.*)|*.*",
+            Multiselect = false,
+            CheckFileExists = true,
+        };
+        return dialog.ShowDialog() == true ? dialog.FileName : null;
+    }
+
+    public string? SaveZipFile(string defaultFileName)
+    {
+        var dialog = new SaveFileDialog
+        {
+            Title = "导出素材包",
+            Filter = "素材包 (*.zip)|*.zip",
+            DefaultExt = ".zip",
+            AddExtension = true,
+            OverwritePrompt = true,
+            FileName = defaultFileName,
         };
         return dialog.ShowDialog() == true ? dialog.FileName : null;
     }

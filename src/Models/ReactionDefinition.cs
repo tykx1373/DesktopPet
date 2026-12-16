@@ -7,6 +7,9 @@ public enum ReactionEffect
     Hop,
     HopBig,
     Wobble,
+    Squash,
+    Stretch,
+    Jiggle,
 }
 
 public sealed record ReactionDefinition(

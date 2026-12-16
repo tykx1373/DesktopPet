@@ -1,7 +1,10 @@
 <UserControl x:Class="DesktopPet.Views.Pages.CustomPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             AllowDrop="True"
+             DragOver="OnFileDragOver"
+             Drop="OnFileDrop">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="28,4,28,20">
             <TextBlock Text="自定义"
@@ -22,11 +25,20 @@
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                TextWrapping="Wrap"
                                Text="导入作者分享的素材包压缩包（.zip）。素材包内可包含形象、点击动作与音效，导入后即可在「桌宠」页切换使用；可点击「打开文件夹」定位素材包资源所在。版权与许可以素材包内说明为准。" />
-                    <Button Content="导入素材包（.zip）…"
-                            Command="{Binding ImportPackCommand}"
-                            HorizontalAlignment="Left"
-                            Padding="14,6"
-                            Margin="0,12,0,0" />
+                    <TextBlock Margin="0,4,0,0"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               TextWrapping="Wrap"
+                               Text="想做原版风格的眼神过渡、眨眼、长序列动作与音效？用「高级导入向导」分别选择帧文件夹或图片 / GIF、眨眼帧、动作序列与 WAV 音效，程序会自动生成素材包，无需手写 manifest。也可以把 .zip 素材包或图片 / GIF 直接拖到本页面或桌宠上导入。" />
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                        <Button Content="导入素材包（.zip）…"
+                                Command="{Binding ImportPackCommand}"
+                                Padding="14,6"
+                                Margin="0,0,8,0" />
+                        <Button Content="高级导入向导…"
+                                Click="OnAdvancedImportClick"
+                                Padding="14,6"
+                                ToolTip="通过向导选择帧文件夹、图片 / GIF、眨眼帧、长序列与 WAV 音效，自动生成素材包并导入" />
+                    </StackPanel>
 
                     <ItemsControl ItemsSource="{Binding Packs}" Margin="0,4,0,0">
                         <ItemsControl.ItemTemplate>

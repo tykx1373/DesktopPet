@@ -99,12 +99,12 @@ public sealed class SpriteLibrary
                         if (count > 0)
                         {
                             var fps = packReaction.SequenceFps > 0 ? packReaction.SequenceFps : 30;
-                            var capturedDir = seqDir;
+                            var frameLoader = new SequenceFrameLoader(seqDir, count, LoadFrameFromFile);
                             sequence = new SpriteSequence
                             {
                                 FrameCount = count,
                                 Fps = fps,
-                                LoadFrame = index => LoadFrameFromFile(Path.Combine(capturedDir, $"{index:D3}.png")),
+                                LoadFrame = frameLoader.GetFrame,
                             };
                         }
                     }

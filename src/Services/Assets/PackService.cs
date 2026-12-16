@@ -6,6 +6,8 @@ using DesktopPet.Models;
 
 namespace DesktopPet.Services;
 
+public sealed record PackPackageInfo(string Id, string Name, string Version);
+
 public sealed class PackService
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -43,6 +45,64 @@ public sealed class PackService
         }
 
         return list;
+    }
+
+    public static PackPackageInfo? TryReadPackInfo(string zipPath)
+    {
+        try
+        {
+            if (!File.Exists(zipPath))
+            {
+                return null;
+            }
+
+            using var archive = ZipFile.OpenRead(zipPath);
+            ZipArchiveEntry? manifestEntry = null;
+            foreach (var entry in archive.Entries)
+            {
+                var normalized = entry.FullName.Replace('\\', '/');
+                if (string.Equals(normalized, "manifest.json", StringComparison.OrdinalIgnoreCase))
+                {
+                    manifestEntry = entry;
+                    break;
+                }
+            }
+
+            if (manifestEntry == null)
+            {
+                var nested = archive.Entries
+                    .Where(e =>
+                    {
+                        var n = e.FullName.Replace('\\', '/');
+                        return n.EndsWith("/manifest.json", StringComparison.OrdinalIgnoreCase) && n.Count(c => c == '/') == 1;
+                    })
+                    .ToList();
+                if (nested.Count == 1)
+                {
+                    manifestEntry = nested[0];
+                }
+            }
+
+            if (manifestEntry == null)
+            {
+                return null;
+            }
+
+            using var stream = manifestEntry.Open();
+            using var reader = new StreamReader(stream, Encoding.UTF8);
+            var manifest = JsonSerializer.Deserialize<PetPackManifest>(reader.ReadToEnd(), JsonOptions);
+            if (manifest == null || manifest.Format != 1)
+            {
+                return null;
+            }
+
+            var id = SanitizeId(string.IsNullOrWhiteSpace(manifest.Id) ? "pack" : manifest.Id);
+            return new PackPackageInfo(id, manifest.Name ?? "", manifest.Version ?? "");
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     public static PetPackManifest? TryLoadManifest(string dir)

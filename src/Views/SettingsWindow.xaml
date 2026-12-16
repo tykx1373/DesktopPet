@@ -32,6 +32,7 @@
                 <ui:NavigationView.MenuItems>
                     <ui:NavigationViewItem Content="桌宠" Tag="pet" Icon="{ui:SymbolIcon Desktop24}" Click="OnNavItemClick" />
                     <ui:NavigationViewItem Content="外观" Tag="appearance" Icon="{ui:SymbolIcon Color24}" Click="OnNavItemClick" />
+                    <ui:NavigationViewItem Content="提醒" Tag="reminder" Icon="{ui:SymbolIcon Alert24}" Click="OnNavItemClick" />
                     <ui:NavigationViewItem Content="自定义" Tag="custom" Icon="{ui:SymbolIcon AddCircle24}" Click="OnNavItemClick" />
                     <ui:NavigationViewItem Content="系统" Tag="system" Icon="{ui:SymbolIcon Settings24}" Click="OnNavItemClick" />
                     <ui:NavigationViewItem Content="关于" Tag="about" Icon="{ui:SymbolIcon Info24}" Click="OnNavItemClick" />

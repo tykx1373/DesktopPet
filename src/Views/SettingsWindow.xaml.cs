@@ -20,6 +20,7 @@ public partial class SettingsWindow : FluentWindow
 
         _pages["pet"] = new PetPage();
         _pages["appearance"] = new AppearancePage();
+        _pages["reminder"] = new ReminderPage();
         _pages["custom"] = new CustomPage();
         _pages["system"] = new SystemPage();
         _pages["about"] = new AboutPage();

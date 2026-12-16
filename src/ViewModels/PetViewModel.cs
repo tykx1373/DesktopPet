@@ -13,6 +13,13 @@ public partial class PetViewModel : ObservableObject
     private readonly SettingsService _settings;
     private readonly WanderService _wander;
     private readonly SoundService _sound;
+    private static readonly ReactionDefinition[] PlayfulReactions =
+    [
+        new("sys.squash", "压扁拉伸", ReactionEffect.Squash, 0.62),
+        new("sys.stretch", "拉伸", ReactionEffect.Stretch, 0.6),
+        new("sys.jiggle", "弹性晃动", ReactionEffect.Jiggle, 0.66),
+    ];
+
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly Random _random = new();
 
@@ -23,6 +30,7 @@ public partial class PetViewModel : ObservableObject
     private int _frameIndex;
     private int _facing = 1;
     private int _lastReactionIndex = -1;
+    private int _lastPlayfulIndex = -1;
 
     private ReactionDefinition? _reaction;
     private double _reactionElapsed;
@@ -37,8 +45,15 @@ public partial class PetViewModel : ObservableObject
     private double _dropElapsed = -1;
     private double _nextIdleReaction = 12.0;
     private double _rotateElapsed;
+    private double _bubbleRemaining;
 
     private SpriteFrame? _activeFrame;
+    private double _offsetX;
+    private double _offsetY;
+    private double _renderScaleX = 1.0;
+    private double _scaleY = 1.0;
+    private double _angle;
+    private Matrix _transformMatrix = Matrix.Identity;
 
     [ObservableProperty]
     private ImageSource? _currentFrame;
@@ -47,24 +62,35 @@ public partial class PetViewModel : ObservableObject
     private double _displayHeight = 200;
 
     [ObservableProperty]
-    private double _offsetX;
+    private string _bubbleText = "";
 
     [ObservableProperty]
-    private double _offsetY;
+    private bool _bubbleVisible;
 
-    [ObservableProperty]
-    private double _renderScaleX = 1.0;
+    /// <summary>合并后的单一变换矩阵，每帧最多触发一次属性变更。</summary>
+    public Matrix TransformMatrix
+    {
+        get => _transformMatrix;
+        private set
+        {
+            if (!_transformMatrix.Equals(value))
+            {
+                _transformMatrix = value;
+                OnPropertyChanged();
+            }
+        }
+    }
 
-    [ObservableProperty]
-    private double _scaleY = 1.0;
-
-    [ObservableProperty]
-    private double _angle;
+    /// <summary>按形象高度动态计算窗口边长，减少透明分层的无效合成面积。</summary>
+    public double WindowSize => DisplayHeight + 96.0;
 
     public string CurrentPetId => _pet?.Id ?? "";
 
     /// <summary>空闲自动互动的额外条件（例如窗口可见、设置窗未打开）。</summary>
     public Func<bool>? AutoInteractGuard { get; set; }
+
+    /// <summary>桌宠窗口是否可见；隐藏时暂停渲染更新。</summary>
+    public Func<bool>? VisibilityGuard { get; set; }
 
     /// <summary>自动轮播到下一个形象时调用。</summary>
     public Action? NextPetRequested { get; set; }
@@ -86,6 +112,56 @@ public partial class PetViewModel : ObservableObject
         if (_pet != null)
         {
             SetFrame(_pet.IdleFrames[0]);
+        }
+    }
+
+    partial void OnDisplayHeightChanged(double value)
+    {
+        OnPropertyChanged(nameof(WindowSize));
+    }
+
+    public void ShowBubble(string text, double seconds = 3.5)
+    {
+        if (!_settings.Current.BubbleEnabled || string.IsNullOrWhiteSpace(text))
+        {
+            return;
+        }
+
+        BubbleText = text.Trim();
+        BubbleVisible = true;
+        _bubbleRemaining = Math.Max(0.8, seconds);
+    }
+
+    public void NotifyReminder(string message)
+    {
+        if (VisibilityGuard?.Invoke() == false)
+        {
+            return;
+        }
+
+        ShowBubble(message, 6.0);
+        if (_resting)
+        {
+            _resting = false;
+            _reaction = null;
+            _reactionElapsed = 0;
+            _sound.Stop();
+            _wander.ResumeAfterRest();
+        }
+
+        var index = _random.Next(PlayfulReactions.Length);
+        _lastPlayfulIndex = index;
+        BeginReaction(PlayfulReactions[index]);
+        if (_settings.Current.SoundEnabled)
+        {
+            try
+            {
+                System.Media.SystemSounds.Asterisk.Play();
+            }
+            catch
+            {
+                // 系统提示音播放失败时忽略
+            }
         }
     }
 
@@ -143,6 +219,12 @@ public partial class PetViewModel : ObservableObject
 
         _nextIdleReaction = _animTime + 18.0 + _random.NextDouble() * 18.0;
 
+        var bubbleLines = _settings.Current.BubbleLines;
+        if (_settings.Current.BubbleEnabled && bubbleLines is { Count: > 0 } && _random.NextDouble() < 0.35)
+        {
+            ShowBubble(bubbleLines[_random.Next(bubbleLines.Count)], 2.6);
+        }
+
         if (_resting)
         {
             // 躺姿状态下单击：先站起来
@@ -165,8 +247,17 @@ public partial class PetViewModel : ObservableObject
         }
 
         var reactions = pet.Reactions;
-        if (reactions.Count == 0)
+        // 有一定概率只做拉伸 / 压扁 / 弹性晃动等身体互动，不换图片
+        if (_random.NextDouble() < 0.4 || reactions.Count == 0)
         {
+            var playfulIndex = _random.Next(PlayfulReactions.Length);
+            if (PlayfulReactions.Length > 1 && playfulIndex == _lastPlayfulIndex)
+            {
+                playfulIndex = (playfulIndex + 1) % PlayfulReactions.Length;
+            }
+
+            _lastPlayfulIndex = playfulIndex;
+            BeginReaction(PlayfulReactions[playfulIndex]);
             return;
         }
 
@@ -264,8 +355,8 @@ public partial class PetViewModel : ObservableObject
             return false;
         }
 
-        var scaleX = RenderScaleX;
-        var scaleY = ScaleY;
+        var scaleX = _renderScaleX;
+        var scaleY = _scaleY;
         if (Math.Abs(scaleX) < 0.05 || Math.Abs(scaleY) < 0.05)
         {
             return false;
@@ -273,10 +364,10 @@ public partial class PetViewModel : ObservableObject
 
         var cx = windowWidth * 0.5;
         var cy = windowHeight * 0.5;
-        var px = local.X - cx - OffsetX;
-        var py = local.Y - cy - OffsetY;
+        var px = local.X - cx - _offsetX;
+        var py = local.Y - cy - _offsetY;
 
-        var rad = -Angle * Math.PI / 180.0;
+        var rad = -_angle * Math.PI / 180.0;
         var cos = Math.Cos(rad);
         var sin = Math.Sin(rad);
         var rx = px * cos - py * sin;
@@ -338,11 +429,12 @@ public partial class PetViewModel : ObservableObject
             {
                 _activeFrame = null;
                 CurrentFrame = null;
-                OffsetX = 0;
-                OffsetY = 0;
-                RenderScaleX = 1;
-                ScaleY = 1;
-                Angle = 0;
+                _offsetX = 0;
+                _offsetY = 0;
+                _renderScaleX = 1;
+                _scaleY = 1;
+                _angle = 0;
+                TransformMatrix = Matrix.Identity;
             }
         }
     }
@@ -429,8 +521,19 @@ public partial class PetViewModel : ObservableObject
 
     private void OnRendering(object? sender, EventArgs e)
     {
+        if (VisibilityGuard?.Invoke() == false)
+        {
+            return;
+        }
+
         var now = _clock.Elapsed.TotalSeconds;
         var dt = now - _lastTick;
+        // 高刷新率屏幕无需每帧都刷新，约 100fps 以上合并更新，减少无效合成
+        if (dt < 0.0095)
+        {
+            return;
+        }
+
         _lastTick = now;
         if (dt <= 0)
         {
@@ -443,6 +546,16 @@ public partial class PetViewModel : ObservableObject
         }
 
         _animTime += dt;
+
+        if (_bubbleRemaining > 0)
+        {
+            _bubbleRemaining -= dt;
+            if (_bubbleRemaining <= 0)
+            {
+                _bubbleRemaining = 0;
+                BubbleVisible = false;
+            }
+        }
 
         var pet = _pet;
         if (pet == null)
@@ -561,6 +674,23 @@ public partial class PetViewModel : ObservableObject
                     angle = Math.Sin(p * Math.PI * 4.0) * 5.0 * (1.0 - p);
                     oy = -Math.Abs(Math.Sin(p * Math.PI * 2.0)) * 2.0;
                     break;
+                case ReactionEffect.Squash:
+                    var squashWave = Math.Sin(p * Math.PI * 3.0) * (1.0 - p);
+                    sx = 1.0 - squashWave * 0.18;
+                    sy = 1.0 + squashWave * 0.22;
+                    break;
+                case ReactionEffect.Stretch:
+                    var stretchWave = Math.Sin(p * Math.PI);
+                    sx = 1.0 - stretchWave * 0.12;
+                    sy = 1.0 + stretchWave * 0.20;
+                    oy = -stretchWave * 4.0;
+                    break;
+                case ReactionEffect.Jiggle:
+                    var jiggleWave = Math.Sin(p * Math.PI * 5.0) * (1.0 - p);
+                    sx = 1.0 + jiggleWave * 0.14;
+                    sy = 1.0 - jiggleWave * 0.10;
+                    angle = jiggleWave * 4.0;
+                    break;
             }
 
             if (_reactionElapsed >= _reaction.Duration)
@@ -645,11 +775,30 @@ public partial class PetViewModel : ObservableObject
             }
         }
 
-        OffsetX = ox;
-        OffsetY = oy;
-        ScaleY = sy;
-        Angle = angle;
-        RenderScaleX = sx * _facing;
+        ApplyTransform(sx * _facing, sy, angle, ox, oy);
+    }
+
+    private void ApplyTransform(double scaleX, double scaleY, double angle, double offsetX, double offsetY)
+    {
+        _renderScaleX = scaleX;
+        _scaleY = scaleY;
+        _angle = angle;
+        _offsetX = offsetX;
+        _offsetY = offsetY;
+
+        var matrix = Matrix.Identity;
+        matrix.Scale(scaleX, scaleY);
+        if (Math.Abs(angle) > 0.001)
+        {
+            matrix.Rotate(angle);
+        }
+
+        if (Math.Abs(offsetX) > 0.001 || Math.Abs(offsetY) > 0.001)
+        {
+            matrix.Translate(offsetX, offsetY);
+        }
+
+        TransformMatrix = matrix;
     }
 
     private static double EaseOutBack(double t)

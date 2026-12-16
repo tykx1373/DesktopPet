@@ -147,6 +147,15 @@ public sealed class CustomAssetService
         return id;
     }
 
+    /// <summary>将图片 / GIF 处理为 320px 透明底帧序列并保存到指定目录，供高级导入向导复用。</summary>
+    public int ExportFrames(string sourcePath, string targetDir, int maxFrames = 300)
+    {
+        var frames = ProcessFrames(sourcePath, maxFrames);
+        Directory.CreateDirectory(targetDir);
+        SaveFrames(targetDir, frames);
+        return frames.Count;
+    }
+
     public string? GetPetPreviewPath(string? id)
     {
         return GetPreviewPath(_petsDir, id);

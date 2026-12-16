@@ -158,6 +158,52 @@
             <ui:Card Padding="18" Margin="0,12,0,0">
                 <StackPanel>
                     <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="待机自动贴边"
+                                       FontSize="15"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                            <TextBlock Text="一段时间没有互动时自动走到屏幕边缘；开启自由活动时也会优先在边缘走动，避免遮挡内容"
+                                       Margin="0,4,0,0"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ui:ToggleSwitch Grid.Column="1"
+                                         VerticalAlignment="Center"
+                                         IsChecked="{Binding AutoDockEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    </Grid>
+                    <Grid Margin="0,12,0,0" IsEnabled="{Binding AutoDockEnabled}">
+                        <TextBlock Text="待机等待时间"
+                                   FontSize="13"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                        <TextBlock Text="{Binding AutoDockDelaySeconds, StringFormat={}{0:F0} 秒}"
+                                   HorizontalAlignment="Right"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    </Grid>
+                    <TextBlock Text="多久没有互动后开始移动到边缘（3–120 秒）；拖动、悬停、互动与打开设置会重新计时"
+                               Margin="0,2,0,0"
+                               FontSize="12"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               TextWrapping="Wrap" />
+                    <Slider Margin="0,8,0,0"
+                            Minimum="3"
+                            Maximum="120"
+                            SmallChange="1"
+                            LargeChange="5"
+                            IsSnapToTickEnabled="False"
+                            IsMoveToPointEnabled="True"
+                            IsEnabled="{Binding AutoDockEnabled}"
+                            Value="{Binding AutoDockDelaySeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                </StackPanel>
+            </ui:Card>
+
+            <ui:Card Padding="18" Margin="0,12,0,0">
+                <StackPanel>
+                    <Grid>
                         <TextBlock Text="漫游速度"
                                    FontSize="15"
                                    FontWeight="SemiBold"

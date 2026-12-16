@@ -18,6 +18,7 @@ public partial class App : Application
     private WanderService? _wander;
     private PetViewModel? _petViewModel;
     private SettingsViewModel? _settingsViewModel;
+    private ReminderService? _reminder;
     private TrayIconService? _tray;
     private PetWindow? _petWindow;
     private SettingsWindow? _settingsWindow;
@@ -62,6 +63,8 @@ public partial class App : Application
 
         var customAssets = new CustomAssetService(_settings);
         var packService = new PackService(_settings);
+        var advancedPackBuilder = new AdvancedPackBuilder(_settings, customAssets);
+        var backupService = new BackupService(_settings);
         var builtInAssets = new BuiltInAssetService(_settings.Paths);
         _library = new SpriteLibrary(customAssets, packService, builtInAssets);
         var libraryManager = new PetLibraryManager(_settings, _library, customAssets, packService);
@@ -79,16 +82,22 @@ public partial class App : Application
             new ShellService(),
             new FileDialogService(),
             new UpdateService(),
+            advancedPackBuilder,
+            backupService,
             ShowSettingsWindow,
             ExitApplication,
             EnsurePetVisibility);
         _settingsWindow = new SettingsWindow(_settingsViewModel);
         _petWindow.Attach(_petViewModel, _settingsViewModel, _wander);
+        _petViewModel.VisibilityGuard = () => _petWindow.IsVisible;
         _petViewModel.AutoInteractGuard = () =>
             _petWindow.IsVisible &&
             !(_settingsWindow?.IsVisible ?? false) &&
             !_petWindow.IsContextMenuOpen;
         _petViewModel.NextPetRequested = RotateToNextPet;
+
+        _reminder = new ReminderService(_settings);
+        _reminder.ReminderDue += OnReminderDue;
 
         _wander.AdditionalPause = () =>
             !_petWindow.IsVisible ||
@@ -111,6 +120,12 @@ public partial class App : Application
         {
             ShowSettingsWindow();
         }
+    }
+
+    private void OnReminderDue(string message)
+    {
+        LogService.Info($"触发提醒：{message}");
+        _petViewModel?.NotifyReminder(message);
     }
 
     private void RegisterGlobalExceptionHandlers()
@@ -263,6 +278,8 @@ public partial class App : Application
         }
 
         _wander?.Stop();
+        _reminder?.Dispose();
+        _reminder = null;
         _petViewModel?.Detach();
         _tray?.Dispose();
         _tray = null;

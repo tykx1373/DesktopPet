@@ -57,6 +57,9 @@ public partial class PetWindow : Window
     private Point _dragStartCursor;
     private double _dragStartLeft;
     private double _dragStartTop;
+    private double _windowSizeApplied;
+    private bool _positioned;
+    private bool _handlingDrop;
 
     public bool IsContextMenuOpen => PetMenuPopup.IsOpen;
 
@@ -64,7 +67,8 @@ public partial class PetWindow : Window
     {
         InitializeComponent();
 
-        PositionInitially();
+        SizeChanged += OnPetWindowSizeChanged;
+        BubblePopup.PlacementTarget = PetImage;
 
         _hitTimer = new DispatcherTimer
         {
@@ -121,13 +125,37 @@ public partial class PetWindow : Window
 
         DataContext = _viewModel;
         PetMenuPopup.DataContext = _settingsViewModel;
+
+        _windowSizeApplied = _viewModel.WindowSize;
+        PositionInitially(_windowSizeApplied);
+        _positioned = true;
     }
 
-    private void PositionInitially()
+    private void PositionInitially(double size)
     {
         var area = SystemParameters.WorkArea;
-        Left = Math.Max(area.Left, area.Right - Width - 20);
-        Top = Math.Max(area.Top, area.Bottom - Height - 20);
+        Left = Math.Max(area.Left, area.Right - size - 20);
+        Top = Math.Max(area.Top, area.Bottom - size - 20);
+    }
+
+    private void OnPetWindowSizeChanged(object? sender, SizeChangedEventArgs e)
+    {
+        if (!_positioned)
+        {
+            return;
+        }
+
+        var newSize = e.NewSize.Width;
+        if (Math.Abs(newSize - _windowSizeApplied) < 1.0)
+        {
+            return;
+        }
+
+        // 以桌宠中心为基准缩放窗口，避免调整大小时形象位置跳动
+        var delta = newSize - _windowSizeApplied;
+        Left -= delta / 2.0;
+        Top -= delta / 2.0;
+        _windowSizeApplied = newSize;
     }
 
     private void OnWindowKeyDown(object sender, KeyEventArgs e)
@@ -170,10 +198,59 @@ public partial class PetWindow : Window
         Dispatcher.BeginInvoke(new Action(() => PetMenuPopup.IsOpen = false), DispatcherPriority.Background);
     }
 
+    private void OnFileDragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private void OnFileDrop(object sender, DragEventArgs e)
+    {
+        if (_handlingDrop || _settingsViewModel == null)
+        {
+            return;
+        }
+
+        if (e.Data.GetData(DataFormats.FileDrop) is not string[] files || files.Length == 0)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        _handlingDrop = true;
+        try
+        {
+            var imported = false;
+            foreach (var file in files)
+            {
+                if (_settingsViewModel.ImportDroppedFile(file))
+                {
+                    imported = true;
+                }
+            }
+
+            if (imported)
+            {
+                _viewModel?.ShowBubble("导入成功！", 2.6);
+            }
+        }
+        finally
+        {
+            _handlingDrop = false;
+        }
+    }
+
     private void OnInteractMenuClick(object sender, RoutedEventArgs e)
     {
         _viewModel?.StartRandomReaction();
         PetMenuPopup.IsOpen = false;
+    }
+
+    private void OnHideMenuClick(object sender, RoutedEventArgs e)
+    {
+        PetMenuPopup.IsOpen = false;
+        _wander?.PauseFor(0.3);
+        Hide();
     }
 
     private void OnPetMouseWheel(object sender, MouseWheelEventArgs e)
