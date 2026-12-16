@@ -8,7 +8,7 @@
 
 > 项目地址：[tykx1373/DesktopPet](https://github.com/tykx1373/DesktopPet)
 
-[GitHub 仓库](https://github.com/tykx1373/DesktopPet) · [提建议 / 反馈问题](https://github.com/tykx1373/DesktopPet/issues/new) · [更新日志](CHANGELOG.md) · [第三方素材与许可说明](THIRD_PARTY_NOTICES.md)
+[GitHub 仓库](https://github.com/tykx1373/DesktopPet) · [提建议 / 反馈问题](https://github.com/tykx1373/DesktopPet/issues/new/choose) · [更新日志](CHANGELOG.md) · [第三方素材与许可说明](THIRD_PARTY_NOTICES.md)
 
 > **素材声明**：本仓库与程序内置 dot 画风奶蛙示例形象素材（位于 `assets/builtin/`）；其余角色素材不内置，需通过素材包（`.zip`）或「自定义」功能由用户自行导入。所有素材的版权归各自权利人及原作者所有，仅供个人非商业使用，请勿商用或二次分发。
 
@@ -157,8 +157,9 @@
 
 ## 反馈与建议
 
-- 使用建议、功能需求、Bug 反馈：欢迎到 [GitHub Issues](https://github.com/tykx1373/DesktopPet/issues/new) 提交；Bug 反馈建议附上「设置 → 系统 → 打开日志文件夹」里的最近日志。
+- 使用建议、功能需求、Bug 反馈：欢迎到 [GitHub Issues](https://github.com/tykx1373/DesktopPet/issues/new/choose) 按模板分类提交（Bug 反馈 / 功能建议 / 使用咨询）；Bug 反馈建议附上「设置 → 系统 → 打开日志文件夹」里的最近日志。
 - 版权 / 素材问题或下架请求：同样可通过 GitHub Issues 联系，我们会在核实后尽快处理。
+- 仓库已配置中文标签分类（如 `bug`、`enhancement`、`question`、`needs-info`、`confirmed`、`assets` 等），方便跟踪处理进度。
 - 程序内「设置 → 关于」提供了检查更新、查看更新日志、GitHub 仓库与提建议 / 反馈问题按钮。
 - 仓库地址：<https://github.com/tykx1373/DesktopPet>
 

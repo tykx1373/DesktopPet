@@ -1,0 +1,32 @@
+name: 使用咨询
+description: 使用方式、素材包格式或配置相关问题
+title: "[咨询] "
+labels:
+  - question
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提问前建议先查看 README 的「内置形象与导入素材包」与「素材包格式」说明。
+  - type: textarea
+    id: question
+    attributes:
+      label: 想咨询的问题
+      placeholder: 详细描述你的问题...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 程序版本
+      description: 在「设置 → 关于」查看，例如 1.9.0
+      placeholder: 1.9.0
+    validations:
+      required: false
+  - type: textarea
+    id: tried
+    attributes:
+      label: 已尝试的方法 / 补充说明
+      description: 例如已查看的文档、做过的操作或相关截图
+    validations:
+      required: false
