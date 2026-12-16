@@ -170,6 +170,30 @@ public partial class PetWindow : Window
         Dispatcher.BeginInvoke(new Action(() => PetMenuPopup.IsOpen = false), DispatcherPriority.Background);
     }
 
+    private void OnInteractMenuClick(object sender, RoutedEventArgs e)
+    {
+        _viewModel?.StartRandomReaction();
+        PetMenuPopup.IsOpen = false;
+    }
+
+    private void OnPetMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (_settingsViewModel == null || PetMenuPopup.IsOpen)
+        {
+            return;
+        }
+
+        var delta = e.Delta > 0 ? 10 : -10;
+        var next = Math.Clamp(Math.Round((_settingsViewModel.DisplayHeight + delta) / 10) * 10, 100, 400);
+        if (Math.Abs(next - _settingsViewModel.DisplayHeight) > 0.01)
+        {
+            _settingsViewModel.DisplayHeight = next;
+            _wander?.PauseFor(0.6);
+        }
+
+        e.Handled = true;
+    }
+
     private void OnPetMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         if (PetMenuPopup.IsOpen)
@@ -214,6 +238,7 @@ public partial class PetWindow : Window
 
             _dragging = true;
             _viewModel?.CancelReaction();
+            _viewModel?.SetDragging(true);
             _wander?.BeginDrag();
             PetImage.Cursor = Cursors.SizeAll;
         }
@@ -245,6 +270,7 @@ public partial class PetWindow : Window
         if (wasDragging)
         {
             _wander?.OnDragEnd();
+            _viewModel?.SetDragging(false);
         }
         else
         {
@@ -278,6 +304,7 @@ public partial class PetWindow : Window
         if (wasDragging)
         {
             _wander?.OnDragEnd();
+            _viewModel?.SetDragging(false);
         }
     }
 

@@ -15,4 +15,6 @@ public sealed class AppSettings
     public List<string> RemovedReactionIds { get; set; } = [];
 
     public bool SoundEnabled { get; set; } = true;
+
+    public bool AutoInteractEnabled { get; set; } = true;
 }

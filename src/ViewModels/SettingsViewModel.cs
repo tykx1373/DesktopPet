@@ -39,6 +39,9 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private bool _soundEnabled;
 
+    [ObservableProperty]
+    private bool _autoInteractEnabled;
+
     private string _selectedPetId;
 
     [ObservableProperty]
@@ -101,7 +104,7 @@ public partial class SettingsViewModel : ObservableObject
     private bool _isCheckingUpdates;
 
     public string VersionText =>
-        $"版本 {typeof(SettingsViewModel).Assembly.GetName().Version?.ToString(3) ?? "1.7.1"}";
+        $"版本 {typeof(SettingsViewModel).Assembly.GetName().Version?.ToString(3) ?? "1.8.0"}";
 
     public string SettingsPath => _settings.FilePath;
 
@@ -133,6 +136,7 @@ public partial class SettingsViewModel : ObservableObject
         _fps = settings.Current.Fps;
         _autoStart = autoStart.IsEnabled();
         _soundEnabled = settings.Current.SoundEnabled;
+        _autoInteractEnabled = settings.Current.AutoInteractEnabled;
 
         var current = _library.Pets.FirstOrDefault(p => p.Id == settings.Current.SelectedPetId) ?? _library.Pets.FirstOrDefault();
         _selectedPetId = current?.Id ?? settings.Current.SelectedPetId;
@@ -263,6 +267,12 @@ public partial class SettingsViewModel : ObservableObject
     partial void OnSoundEnabledChanged(bool value)
     {
         _settings.Current.SoundEnabled = value;
+        _settings.ApplyChange();
+    }
+
+    partial void OnAutoInteractEnabledChanged(bool value)
+    {
+        _settings.Current.AutoInteractEnabled = value;
         _settings.ApplyChange();
     }
 

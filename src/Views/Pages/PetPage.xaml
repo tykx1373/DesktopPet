@@ -202,7 +202,29 @@
                 </Grid>
             </ui:Card>
 
-            <TextBlock Text="提示：单击互动，按住拖动移动，右键打开快捷菜单（含「打开设置」）。"
+            <ui:Card Padding="18" Margin="0,12,0,0">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="空闲自动互动"
+                                   FontSize="15"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                        <TextBlock Text="长时间没有操作时，偶尔自己做一个随机动作"
+                                   Margin="0,4,0,0"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ui:ToggleSwitch Grid.Column="1"
+                                     VerticalAlignment="Center"
+                                     IsChecked="{Binding AutoInteractEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                </Grid>
+            </ui:Card>
+
+            <TextBlock Text="提示：单击互动，按住拖动移动（拖动时会晃动、松手落地回弹），滚轮调整大小，右键打开快捷菜单（含「互动一下」与「打开设置」）。"
                        Margin="0,14,0,0"
                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                        TextWrapping="Wrap" />

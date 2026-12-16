@@ -32,6 +32,10 @@ public partial class PetViewModel : ObservableObject
     private double _lookValue;
     private double _blinkStart = -1;
     private double _nextBlink = 5.0;
+    private bool _dragging;
+    private double _dragElapsed;
+    private double _dropElapsed = -1;
+    private double _nextIdleReaction = 12.0;
 
     private SpriteFrame? _activeFrame;
 
@@ -58,6 +62,9 @@ public partial class PetViewModel : ObservableObject
 
     public string CurrentPetId => _pet?.Id ?? "";
 
+    /// <summary>空闲自动互动的额外条件（例如窗口可见、设置窗未打开）。</summary>
+    public Func<bool>? AutoInteractGuard { get; set; }
+
     public PetViewModel(SpriteLibrary library, SettingsService settings, WanderService wander, SoundService sound)
     {
         _library = library;
@@ -67,6 +74,7 @@ public partial class PetViewModel : ObservableObject
         _pet = ResolvePet(settings.Current.SelectedPetId);
         DisplayHeight = settings.Current.DisplayHeight;
         _nextBlink = 4.0 + _random.NextDouble() * 4.0;
+        _nextIdleReaction = 12.0 + _random.NextDouble() * 14.0;
 
         _settings.Changed += OnSettingsChanged;
         CompositionTarget.Rendering += OnRendering;
@@ -80,6 +88,27 @@ public partial class PetViewModel : ObservableObject
     public void SetPointerOver(bool over)
     {
         _pointerOver = over;
+    }
+
+    public void SetDragging(bool dragging)
+    {
+        if (_dragging == dragging)
+        {
+            return;
+        }
+
+        _dragging = dragging;
+        _dragElapsed = 0;
+        if (dragging)
+        {
+            CancelReaction();
+            _nextIdleReaction = _animTime + 18.0 + _random.NextDouble() * 16.0;
+        }
+        else
+        {
+            _dropElapsed = 0;
+            _nextIdleReaction = _animTime + 20.0 + _random.NextDouble() * 20.0;
+        }
     }
 
     public void CancelReaction()
@@ -107,6 +136,8 @@ public partial class PetViewModel : ObservableObject
         {
             return;
         }
+
+        _nextIdleReaction = _animTime + 18.0 + _random.NextDouble() * 18.0;
 
         if (_resting)
         {
@@ -143,6 +174,38 @@ public partial class PetViewModel : ObservableObject
 
         _lastReactionIndex = index;
         BeginReaction(reactions[index]);
+    }
+
+    private void TryAutoReaction()
+    {
+        var pet = _pet;
+        if (pet == null)
+        {
+            return;
+        }
+
+        var reactions = pet.Reactions;
+        if (reactions.Count == 0)
+        {
+            return;
+        }
+
+        // 空闲自动互动只挑选较短的动作，避免长时间打断
+        var candidates = new List<ReactionDefinition>();
+        foreach (var reaction in reactions)
+        {
+            if (reaction.Duration <= 4.0 && reaction.OverrideSequence == null)
+            {
+                candidates.Add(reaction);
+            }
+        }
+
+        if (candidates.Count == 0)
+        {
+            return;
+        }
+
+        BeginReaction(candidates[_random.Next(candidates.Count)]);
     }
 
     private void BeginReaction(ReactionDefinition reaction)
@@ -255,7 +318,10 @@ public partial class PetViewModel : ObservableObject
             _resting = false;
             _blinkStart = -1;
             _lookValue = 0;
+            _dragging = false;
+            _dropElapsed = -1;
             _nextBlink = _animTime + 4.0 + _random.NextDouble() * 4.0;
+            _nextIdleReaction = _animTime + 16.0 + _random.NextDouble() * 16.0;
             _sound.Stop();
             _wander.ResumeAfterRest();
             if (_pet != null)
@@ -377,6 +443,17 @@ public partial class PetViewModel : ObservableObject
         if (pet == null)
         {
             return;
+        }
+
+        if (!_dragging && !_pointerOver && _reaction == null && !_resting
+            && !_wander.IsMovingNow && _settings.Current.AutoInteractEnabled
+            && _animTime >= _nextIdleReaction)
+        {
+            _nextIdleReaction = _animTime + 26.0 + _random.NextDouble() * 26.0;
+            if (AutoInteractGuard?.Invoke() ?? true)
+            {
+                TryAutoReaction();
+            }
         }
 
         var petHasLook = pet.LookFrames is { Count: > 0 };
@@ -511,6 +588,28 @@ public partial class PetViewModel : ObservableObject
         {
             oy = Math.Sin(_animTime * 1.6) * 1.5;
             sy = 1.0 + Math.Sin(_animTime * 1.6) * 0.010;
+        }
+
+        if (_dragging)
+        {
+            _dragElapsed += dt;
+            angle = Math.Sin(_dragElapsed * 13.0) * 4.5;
+            oy = -5.0 + Math.Sin(_dragElapsed * 16.0) * 1.8;
+            sx *= 1.03;
+            sy *= 0.97;
+        }
+        else if (_dropElapsed >= 0)
+        {
+            _dropElapsed += dt;
+            var q = Math.Clamp(_dropElapsed / 0.34, 0.0, 1.0);
+            var squash = Math.Sin(q * Math.PI) * (1.0 - q) * 0.06;
+            sy *= 1.0 - squash;
+            sx *= 1.0 + squash * 0.7;
+            oy += Math.Sin(q * Math.PI * 2.0) * 2.0 * (1.0 - q);
+            if (q >= 1.0)
+            {
+                _dropElapsed = -1;
+            }
         }
 
         if (_switchElapsed >= 0)

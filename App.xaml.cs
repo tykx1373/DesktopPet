@@ -72,6 +72,10 @@ public partial class App : Application
             EnsurePetVisibility);
         _settingsWindow = new SettingsWindow(_settingsViewModel);
         _petWindow.Attach(_petViewModel, _settingsViewModel, _wander);
+        _petViewModel.AutoInteractGuard = () =>
+            _petWindow.IsVisible &&
+            !(_settingsWindow?.IsVisible ?? false) &&
+            !_petWindow.IsContextMenuOpen;
 
         _wander.AdditionalPause = () =>
             !_petWindow.IsVisible ||
