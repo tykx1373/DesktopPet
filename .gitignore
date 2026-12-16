@@ -1,0 +1,9 @@
+# .NET 构建产物
+bin/
+obj/
+dist/
+.vs/
+*.user
+
+# 本地临时文件（不随仓库分发）
+/.screenshots/

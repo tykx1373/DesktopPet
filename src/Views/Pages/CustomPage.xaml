@@ -1,0 +1,277 @@
+<UserControl x:Class="DesktopPet.Views.Pages.CustomPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="28,4,28,20">
+            <TextBlock Text="自定义"
+                       FontSize="26"
+                       FontWeight="SemiBold"
+                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+            <TextBlock Text="导入图片或 GIF，添加自己的形象与点击动作"
+                       Margin="0,4,0,0"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+
+            <ui:Card Padding="18" Margin="0,16,0,0">
+                <StackPanel>
+                    <TextBlock Text="素材包"
+                               FontSize="15"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                    <TextBlock Margin="0,6,0,0"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               TextWrapping="Wrap"
+                               Text="导入作者分享的素材包压缩包（.zip）。素材包内可包含形象、点击动作与音效，导入后即可在「桌宠」页切换使用；可点击「打开文件夹」定位素材包资源所在。版权与许可以素材包内说明为准。" />
+                    <Button Content="导入素材包（.zip）…"
+                            Command="{Binding ImportPackCommand}"
+                            HorizontalAlignment="Left"
+                            Padding="14,6"
+                            Margin="0,12,0,0" />
+
+                    <ItemsControl ItemsSource="{Binding Packs}" Margin="0,4,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="#14FFFFFF"
+                                        CornerRadius="8"
+                                        Padding="10,7"
+                                        Margin="0,6,0,0">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Name}"
+                                                       FontSize="13"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                            <TextBlock Text="{Binding DetailText}"
+                                                       Margin="0,2,0,0"
+                                                       FontSize="11"
+                                                       TextWrapping="Wrap"
+                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1"
+                                                    Orientation="Horizontal"
+                                                    VerticalAlignment="Center">
+                                            <Button Content="打开文件夹"
+                                                    FontSize="12"
+                                                    Padding="10,4"
+                                                    Margin="0,0,6,0"
+                                                    ToolTip="打开该素材包解压后的资源所在文件夹"
+                                                    Command="{Binding DataContext.OpenPackFolderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding Id}" />
+                                            <Button Content="删除"
+                                                    FontSize="12"
+                                                    Padding="10,4"
+                                                    Command="{Binding DataContext.DeletePackCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding Id}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <TextBlock Text="还没有导入素材包，请把作者分享的 .zip 素材包导入这里"
+                               Margin="0,8,0,0"
+                               FontSize="12"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Packs.Count}" Value="0">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </StackPanel>
+            </ui:Card>
+
+            <ui:Card Padding="18" Margin="0,12,0,0">
+                <StackPanel>
+                    <TextBlock Text="自定义形象"
+                               FontSize="15"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                    <TextBlock Margin="0,6,0,0"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               TextWrapping="Wrap"
+                               Text="导入 PNG / JPG 图片或 GIF 动图，作为新的可切换形象，导入后会出现在「桌宠」页。透明底图片会保留透明；纯色背景的图片会自动抠除背景。已导入的形象支持「打开文件夹」定位资源所在。" />
+                    <Button Content="导入形象…"
+                            Command="{Binding ImportPetCommand}"
+                            HorizontalAlignment="Left"
+                            Padding="14,6"
+                            Margin="0,12,0,0" />
+
+                    <ItemsControl ItemsSource="{Binding CustomPets}" Margin="0,4,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="#14FFFFFF"
+                                        CornerRadius="8"
+                                        Padding="8,6"
+                                        Margin="0,6,0,0">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Image Source="{Binding Preview}"
+                                               Width="44"
+                                               Height="44"
+                                               RenderOptions.BitmapScalingMode="HighQuality" />
+                                        <StackPanel Grid.Column="1" Margin="10,0,8,0" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}"
+                                                       FontSize="13"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                            <TextBlock Text="{Binding Meta}"
+                                                       Margin="0,2,0,0"
+                                                       FontSize="11"
+                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2"
+                                                    Orientation="Horizontal"
+                                                    VerticalAlignment="Center">
+                                            <Button Content="打开文件夹"
+                                                    FontSize="12"
+                                                    Padding="10,4"
+                                                    Margin="0,0,6,0"
+                                                    ToolTip="打开该形象的原图与帧文件所在文件夹"
+                                                    Command="{Binding DataContext.OpenPetFolderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding Id}" />
+                                            <Button Content="删除"
+                                                    FontSize="12"
+                                                    Padding="10,4"
+                                                    Command="{Binding DataContext.DeletePetCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding Id}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <TextBlock Text="还没有自定义形象，导入一张图片或 GIF 试试吧"
+                               Margin="0,8,0,0"
+                               FontSize="12"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding CustomPets.Count}" Value="0">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </StackPanel>
+            </ui:Card>
+
+            <ui:Card Padding="18" Margin="0,12,0,0">
+                <StackPanel>
+                    <TextBlock FontSize="15"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}">
+                        <Run Text="点击动作 · " /><Run Text="{Binding CurrentPetName, Mode=OneWay}" />
+                    </TextBlock>
+                    <TextBlock Margin="0,6,0,0"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               TextWrapping="Wrap"
+                               Text="管理当前形象的点击动作：可导入图片或 GIF 作为新动作，也可以删除任意内置或自定义动作。删除内置动作后可用「恢复默认动作」找回。所有动作都支持「打开文件夹」定位对应资源文件所在。" />
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                        <Button Content="导入动作…"
+                                Command="{Binding ImportReactionCommand}"
+                                Padding="14,6"
+                                Margin="0,0,8,0" />
+                        <Button Content="恢复默认动作"
+                                Command="{Binding RestoreReactionsCommand}"
+                                Padding="14,6"
+                                IsEnabled="{Binding HasRemovedReactions}" />
+                    </StackPanel>
+
+                    <ItemsControl ItemsSource="{Binding Reactions}" Margin="0,4,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="#14FFFFFF"
+                                        CornerRadius="8"
+                                        Padding="10,7"
+                                        Margin="0,6,0,0">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Name}"
+                                                       FontSize="13"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                            <TextBlock Text="{Binding DetailText}"
+                                                       Margin="0,2,0,0"
+                                                       FontSize="11"
+                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1"
+                                                    Orientation="Horizontal"
+                                                    VerticalAlignment="Center">
+                                            <Button Content="打开文件夹"
+                                                    FontSize="12"
+                                                    Padding="10,4"
+                                                    Margin="0,0,6,0"
+                                                    ToolTip="打开该动作对应资源文件所在文件夹（程序效果动作会定位到当前形象目录）"
+                                                    Command="{Binding DataContext.OpenReactionFolderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding Id}" />
+                                            <Button Content="删除"
+                                                    FontSize="12"
+                                                    Padding="10,4"
+                                                    Command="{Binding DataContext.DeleteReactionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding Id}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <TextBlock Text="当前没有可用的点击动作，导入一张图片或 GIF 作为新动作吧"
+                               Margin="0,8,0,0"
+                               FontSize="12"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Reactions.Count}" Value="0">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </StackPanel>
+            </ui:Card>
+
+            <TextBlock Text="{Binding StatusMessage}"
+                       Margin="0,12,0,0"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                       TextWrapping="Wrap">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Style.Triggers>
+                            <Trigger Property="Text" Value="">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -1,0 +1,543 @@
+using System.Diagnostics;
+using System.Windows;
+using System.Windows.Media;
+using CommunityToolkit.Mvvm.ComponentModel;
+using DesktopPet.Models;
+using DesktopPet.Services;
+
+namespace DesktopPet.ViewModels;
+
+public partial class PetViewModel : ObservableObject
+{
+    private readonly SpriteLibrary _library;
+    private readonly SettingsService _settings;
+    private readonly WanderService _wander;
+    private readonly SoundService _sound;
+    private readonly Stopwatch _clock = Stopwatch.StartNew();
+    private readonly Random _random = new();
+
+    private PetDefinition? _pet;
+    private double _lastTick;
+    private double _animTime;
+    private double _frameClock;
+    private int _frameIndex;
+    private int _facing = 1;
+    private int _lastReactionIndex = -1;
+
+    private ReactionDefinition? _reaction;
+    private double _reactionElapsed;
+    private double _switchElapsed = -1;
+    private bool _resting;
+    private bool _pointerOver;
+    private double _lookValue;
+    private double _blinkStart = -1;
+    private double _nextBlink = 5.0;
+
+    private SpriteFrame? _activeFrame;
+
+    [ObservableProperty]
+    private ImageSource? _currentFrame;
+
+    [ObservableProperty]
+    private double _displayHeight = 200;
+
+    [ObservableProperty]
+    private double _offsetX;
+
+    [ObservableProperty]
+    private double _offsetY;
+
+    [ObservableProperty]
+    private double _renderScaleX = 1.0;
+
+    [ObservableProperty]
+    private double _scaleY = 1.0;
+
+    [ObservableProperty]
+    private double _angle;
+
+    public string CurrentPetId => _pet?.Id ?? "";
+
+    public PetViewModel(SpriteLibrary library, SettingsService settings, WanderService wander, SoundService sound)
+    {
+        _library = library;
+        _settings = settings;
+        _wander = wander;
+        _sound = sound;
+        _pet = ResolvePet(settings.Current.SelectedPetId);
+        DisplayHeight = settings.Current.DisplayHeight;
+        _nextBlink = 4.0 + _random.NextDouble() * 4.0;
+
+        _settings.Changed += OnSettingsChanged;
+        CompositionTarget.Rendering += OnRendering;
+
+        if (_pet != null)
+        {
+            SetFrame(_pet.IdleFrames[0]);
+        }
+    }
+
+    public void SetPointerOver(bool over)
+    {
+        _pointerOver = over;
+    }
+
+    public void CancelReaction()
+    {
+        if (_reaction == null && !_resting)
+        {
+            return;
+        }
+
+        _reaction = null;
+        _reactionElapsed = 0;
+        _resting = false;
+        _sound.Stop();
+        _wander.ResumeAfterRest();
+        if (_pet != null && _pet.LookFrames == null)
+        {
+            SetFrame(_pet.IdleFrames[_frameIndex]);
+        }
+    }
+
+    public void StartRandomReaction()
+    {
+        var pet = _pet;
+        if (pet == null)
+        {
+            return;
+        }
+
+        if (_resting)
+        {
+            // 躺姿状态下单击：先站起来
+            _resting = false;
+            _reaction = null;
+            _reactionElapsed = 0;
+            _sound.Stop();
+            _wander.ResumeAfterRest();
+            if (pet.LookFrames is { Count: > 0 } lookFrames)
+            {
+                var li = Math.Clamp((int)Math.Round(_lookValue * (lookFrames.Count - 1)), 0, lookFrames.Count - 1);
+                SetFrame(lookFrames[li]);
+            }
+            else
+            {
+                SetFrame(pet.IdleFrames[_frameIndex]);
+            }
+
+            return;
+        }
+
+        var reactions = pet.Reactions;
+        if (reactions.Count == 0)
+        {
+            return;
+        }
+
+        var index = _random.Next(reactions.Count);
+        if (reactions.Count > 1 && index == _lastReactionIndex)
+        {
+            index = (index + 1) % reactions.Count;
+        }
+
+        _lastReactionIndex = index;
+        BeginReaction(reactions[index]);
+    }
+
+    private void BeginReaction(ReactionDefinition reaction)
+    {
+        var pet = _pet;
+        if (pet == null)
+        {
+            return;
+        }
+
+        _reaction = reaction;
+        _reactionElapsed = 0;
+        _blinkStart = -1;
+        _wander.PauseFor(_reaction.Duration + 0.1);
+
+        _sound.Stop();
+        if (!string.IsNullOrEmpty(_reaction.SoundUri) && _settings.Current.SoundEnabled)
+        {
+            _sound.Play(_reaction.SoundUri);
+        }
+
+        if (_reaction.OverrideFrames is { Count: > 0 } frames)
+        {
+            SetFrame(frames[0]);
+        }
+        else if (_reaction.OverrideSequence != null)
+        {
+            var first = _reaction.OverrideSequence.LoadFrame(0);
+            if (first != null)
+            {
+                SetFrame(first);
+            }
+        }
+        else if (pet.LookFrames == null)
+        {
+            SetFrame(pet.IdleFrames[_frameIndex]);
+        }
+    }
+
+    public void Detach()
+    {
+        _sound.Stop();
+        CompositionTarget.Rendering -= OnRendering;
+        _settings.Changed -= OnSettingsChanged;
+    }
+
+    public bool HitTest(Point local, double windowWidth, double windowHeight)
+    {
+        var frame = _activeFrame;
+        if (frame == null)
+        {
+            return false;
+        }
+
+        var scaleX = RenderScaleX;
+        var scaleY = ScaleY;
+        if (Math.Abs(scaleX) < 0.05 || Math.Abs(scaleY) < 0.05)
+        {
+            return false;
+        }
+
+        var cx = windowWidth * 0.5;
+        var cy = windowHeight * 0.5;
+        var px = local.X - cx - OffsetX;
+        var py = local.Y - cy - OffsetY;
+
+        var rad = -Angle * Math.PI / 180.0;
+        var cos = Math.Cos(rad);
+        var sin = Math.Sin(rad);
+        var rx = px * cos - py * sin;
+        var ry = px * sin + py * cos;
+
+        rx /= scaleX;
+        ry /= scaleY;
+
+        var box = DisplayHeight;
+        var fit = Math.Min(box / frame.Width, box / frame.Height);
+        var drawW = frame.Width * fit;
+        var drawH = frame.Height * fit;
+
+        var fx = (rx + drawW * 0.5) / fit;
+        var fy = (ry + drawH * 0.5) / fit;
+
+        return frame.IsOpaqueAt((int)Math.Floor(fx), (int)Math.Floor(fy));
+    }
+
+    private PetDefinition? ResolvePet(string id)
+    {
+        return _library.Pets.FirstOrDefault(p => p.Id == id) ?? _library.Pets.FirstOrDefault();
+    }
+
+    private void OnSettingsChanged()
+    {
+        DisplayHeight = _settings.Current.DisplayHeight;
+        if (!_settings.Current.SoundEnabled)
+        {
+            _sound.Stop();
+        }
+
+        var pet = ResolvePet(_settings.Current.SelectedPetId);
+        if (!ReferenceEquals(pet, _pet))
+        {
+            _pet = pet;
+            _reaction = null;
+            _reactionElapsed = 0;
+            _lastReactionIndex = -1;
+            _frameIndex = 0;
+            _frameClock = 0;
+            _switchElapsed = 0;
+            _resting = false;
+            _blinkStart = -1;
+            _lookValue = 0;
+            _nextBlink = _animTime + 4.0 + _random.NextDouble() * 4.0;
+            _sound.Stop();
+            _wander.ResumeAfterRest();
+            if (_pet != null)
+            {
+                SetFrame(_pet.IdleFrames[0]);
+                _wander.PauseFor(0.6);
+            }
+            else
+            {
+                _activeFrame = null;
+                CurrentFrame = null;
+                OffsetX = 0;
+                OffsetY = 0;
+                RenderScaleX = 1;
+                ScaleY = 1;
+                Angle = 0;
+            }
+        }
+    }
+
+    private void SetFrame(SpriteFrame frame)
+    {
+        _activeFrame = frame;
+        CurrentFrame = frame.Image;
+    }
+
+    private void AdvanceIdleFrames(PetDefinition pet, double dt, double fps, double speed)
+    {
+        _frameClock += dt * fps * speed;
+        var changed = false;
+        while (_frameClock >= 1.0)
+        {
+            _frameClock -= 1.0;
+            _frameIndex = (_frameIndex + 1) % pet.IdleFrames.Count;
+            changed = true;
+        }
+
+        if (changed)
+        {
+            SetFrame(pet.IdleFrames[_frameIndex]);
+        }
+    }
+
+    private void UpdateLookPetFrame(PetDefinition pet, double dt)
+    {
+        var targetLook = _pointerOver ? 1.0 : 0.0;
+        var step = dt / 0.18;
+        if (_lookValue < targetLook)
+        {
+            _lookValue = Math.Min(targetLook, _lookValue + step);
+        }
+        else if (_lookValue > targetLook)
+        {
+            _lookValue = Math.Max(targetLook, _lookValue - step);
+        }
+
+        var lookFrames = pet.LookFrames!;
+        var blinkLow = pet.BlinkFramesLow;
+        var blinkDuration = pet.BlinkFps > 0 && blinkLow is { Count: > 0 } ? blinkLow.Count / pet.BlinkFps : 0;
+        if (blinkLow == null || blinkDuration <= 0)
+        {
+            _blinkStart = -1;
+        }
+        else
+        {
+            if (_blinkStart < 0 && _animTime >= _nextBlink)
+            {
+                _blinkStart = _animTime;
+            }
+
+            if (_blinkStart >= 0 && _animTime - _blinkStart >= blinkDuration)
+            {
+                _blinkStart = -1;
+                _nextBlink = _animTime + 4.0 + _random.NextDouble() * 4.0;
+            }
+        }
+
+        SpriteFrame? frame = null;
+        if (_blinkStart >= 0 && blinkLow != null)
+        {
+            var bank = _lookValue > 0.5 ? (pet.BlinkFramesHigh ?? blinkLow) : blinkLow;
+            if (bank.Count > 0)
+            {
+                var bi = Math.Clamp((int)((_animTime - _blinkStart) * pet.BlinkFps), 0, bank.Count - 1);
+                frame = bank[bi];
+            }
+        }
+
+        if (frame == null)
+        {
+            var li = Math.Clamp((int)Math.Round(_lookValue * (lookFrames.Count - 1)), 0, lookFrames.Count - 1);
+            frame = lookFrames[li];
+        }
+
+        if (!ReferenceEquals(frame, _activeFrame))
+        {
+            SetFrame(frame);
+        }
+    }
+
+    private void OnRendering(object? sender, EventArgs e)
+    {
+        var now = _clock.Elapsed.TotalSeconds;
+        var dt = now - _lastTick;
+        _lastTick = now;
+        if (dt <= 0)
+        {
+            return;
+        }
+
+        if (dt > 0.1)
+        {
+            dt = 0.1;
+        }
+
+        _animTime += dt;
+
+        var pet = _pet;
+        if (pet == null)
+        {
+            return;
+        }
+
+        var petHasLook = pet.LookFrames is { Count: > 0 };
+        var reacting = _reaction != null;
+        var moving = !reacting && !_resting && _wander.IsMovingNow;
+        var fps = _settings.Current.Fps;
+        var speed = moving ? 1.35 : 1.0;
+
+        // 帧选择
+        if (reacting)
+        {
+            var reaction = _reaction!;
+            if (reaction.OverrideSequence is { } sequence)
+            {
+                var frameIndex = Math.Clamp((int)(_reactionElapsed * sequence.Fps), 0, sequence.FrameCount - 1);
+                var frame = sequence.LoadFrame(frameIndex);
+                if (frame != null && !ReferenceEquals(frame, _activeFrame))
+                {
+                    SetFrame(frame);
+                }
+            }
+            else if (reaction.OverrideFrames is { Count: > 0 } overrideFrames)
+            {
+                var p = Math.Clamp(_reactionElapsed / reaction.Duration, 0.0, 1.0);
+                var index = Math.Min(overrideFrames.Count - 1, (int)(p * overrideFrames.Count));
+                if (!ReferenceEquals(overrideFrames[index], _activeFrame))
+                {
+                    SetFrame(overrideFrames[index]);
+                }
+            }
+            else if (!petHasLook)
+            {
+                AdvanceIdleFrames(pet, dt, fps, speed);
+            }
+        }
+        else if (_resting)
+        {
+            // 保持大笑结束时的躺姿帧
+        }
+        else if (petHasLook)
+        {
+            UpdateLookPetFrame(pet, dt);
+        }
+        else
+        {
+            AdvanceIdleFrames(pet, dt, fps, speed);
+        }
+
+        if (moving && Math.Abs(_wander.Direction) > 0.01)
+        {
+            _facing = _wander.Direction < 0 ? -1 : 1;
+        }
+
+        double sx = 1.0, sy = 1.0, angle = 0.0, ox = 0.0, oy = 0.0;
+
+        if (_reaction != null)
+        {
+            _reactionElapsed += dt;
+            var p = Math.Clamp(_reactionElapsed / _reaction.Duration, 0.0, 1.0);
+
+            switch (_reaction.Effect)
+            {
+                case ReactionEffect.None:
+                    break;
+                case ReactionEffect.Pop:
+                    var pop = 0.84 + 0.16 * EaseOutBack(Math.Clamp(p / 0.22, 0.0, 1.0));
+                    var breathe = 1.0 + Math.Sin(Math.Max(0.0, p - 0.22) * Math.PI * 2.0) * 0.015;
+                    sx = pop * breathe;
+                    sy = pop;
+                    oy = -(1.0 - Math.Clamp(p / 0.16, 0.0, 1.0)) * 5.0;
+                    break;
+                case ReactionEffect.Hop:
+                    var hop = Math.Sin(p * Math.PI);
+                    oy = -hop * 14.0;
+                    sy = 1.0 + hop * 0.05;
+                    sx = 1.0 - hop * 0.025;
+                    break;
+                case ReactionEffect.HopBig:
+                    var bounce = Math.Abs(Math.Sin(p * Math.PI * 2.0));
+                    oy = -bounce * 18.0;
+                    sy = 1.0 + bounce * 0.055;
+                    sx = 1.0 - bounce * 0.028;
+                    break;
+                case ReactionEffect.Wobble:
+                    angle = Math.Sin(p * Math.PI * 4.0) * 5.0 * (1.0 - p);
+                    oy = -Math.Abs(Math.Sin(p * Math.PI * 2.0)) * 2.0;
+                    break;
+            }
+
+            if (_reactionElapsed >= _reaction.Duration)
+            {
+                var finished = _reaction;
+                _reaction = null;
+                _reactionElapsed = 0;
+                sx = 1.0;
+                sy = 1.0;
+                angle = 0.0;
+                ox = 0.0;
+                oy = 0.0;
+
+                if (!string.IsNullOrEmpty(finished.SoundUri))
+                {
+                    _sound.Stop();
+                }
+
+                if (finished.HoldLastFrame)
+                {
+                    if (finished.OverrideSequence is { } restSequence)
+                    {
+                        var lastFrame = restSequence.LoadFrame(restSequence.FrameCount - 1);
+                        if (lastFrame != null)
+                        {
+                            SetFrame(lastFrame);
+                        }
+                    }
+
+                    _resting = true;
+                    _wander.PauseFor(3600);
+                }
+                else if (!petHasLook)
+                {
+                    SetFrame(pet.IdleFrames[_frameIndex]);
+                }
+            }
+        }
+        else if (moving)
+        {
+            oy = -Math.Abs(Math.Sin(_animTime * 10.0)) * 4.0;
+            angle = Math.Sin(_animTime * 10.0) * 1.8 * _facing;
+        }
+        else if (!_resting)
+        {
+            oy = Math.Sin(_animTime * 1.6) * 1.5;
+            sy = 1.0 + Math.Sin(_animTime * 1.6) * 0.010;
+        }
+
+        if (_switchElapsed >= 0)
+        {
+            _switchElapsed += dt;
+            var q = Math.Clamp(_switchElapsed / 0.38, 0.0, 1.0);
+            var k = 0.86 + 0.14 * EaseOutBack(q);
+            sx *= k;
+            sy *= k;
+            if (_switchElapsed >= 0.38)
+            {
+                _switchElapsed = -1;
+            }
+        }
+
+        OffsetX = ox;
+        OffsetY = oy;
+        ScaleY = sy;
+        Angle = angle;
+        RenderScaleX = sx * _facing;
+    }
+
+    private static double EaseOutBack(double t)
+    {
+        const double c1 = 1.70158;
+        const double c3 = c1 + 1.0;
+        var x = t - 1.0;
+        return 1.0 + c3 * x * x * x + c1 * x * x;
+    }
+}

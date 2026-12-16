@@ -1,0 +1,34 @@
+using System.IO;
+
+namespace DesktopPet.Core;
+
+/// <summary>统一集中管理应用数据目录，便于定位配置、素材包与自定义资源。</summary>
+public sealed class AppPaths
+{
+    public string DataDirectory { get; }
+
+    public string SettingsFile { get; }
+
+    public string PacksDirectory { get; }
+
+    public string CustomDirectory { get; }
+
+    public string CustomPetsDirectory { get; }
+
+    public string CustomReactionsDirectory { get; }
+
+    public string CacheDirectory { get; }
+
+    public AppPaths(string? dataDirectory = null)
+    {
+        DataDirectory = dataDirectory ?? Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            "DesktopPet");
+        SettingsFile = Path.Combine(DataDirectory, "settings.json");
+        PacksDirectory = Path.Combine(DataDirectory, "packs");
+        CustomDirectory = Path.Combine(DataDirectory, "custom");
+        CustomPetsDirectory = Path.Combine(CustomDirectory, "pets");
+        CustomReactionsDirectory = Path.Combine(CustomDirectory, "reactions");
+        CacheDirectory = Path.Combine(DataDirectory, "cache");
+    }
+}

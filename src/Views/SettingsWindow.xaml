@@ -1,0 +1,43 @@
+<ui:FluentWindow x:Class="DesktopPet.Views.SettingsWindow"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                 Title="桌面宠物 · 设置"
+                 Width="760" Height="600"
+                 MinWidth="760" MinHeight="600" MaxWidth="760" MaxHeight="600"
+                 WindowStartupLocation="CenterScreen"
+                 ExtendsContentIntoTitleBar="True"
+                 WindowBackdropType="Mica"
+                 WindowCornerPreference="Round"
+                 ResizeMode="NoResize">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <ui:TitleBar Grid.Row="0"
+                     Title="桌面宠物"
+                     ShowMinimize="False"
+                     ShowMaximize="False" />
+
+        <Grid Grid.Row="1">
+            <ui:NavigationView x:Name="Nav"
+                               PaneDisplayMode="Left"
+                               IsBackButtonVisible="Collapsed"
+                               IsPaneToggleVisible="False"
+                               OpenPaneLength="180"
+                               HeaderVisibility="Collapsed"
+                               SelectionChanged="OnNavSelectionChanged">
+                <ui:NavigationView.MenuItems>
+                    <ui:NavigationViewItem Content="桌宠" Tag="pet" Icon="{ui:SymbolIcon Desktop24}" Click="OnNavItemClick" />
+                    <ui:NavigationViewItem Content="外观" Tag="appearance" Icon="{ui:SymbolIcon Color24}" Click="OnNavItemClick" />
+                    <ui:NavigationViewItem Content="自定义" Tag="custom" Icon="{ui:SymbolIcon AddCircle24}" Click="OnNavItemClick" />
+                    <ui:NavigationViewItem Content="系统" Tag="system" Icon="{ui:SymbolIcon Settings24}" Click="OnNavItemClick" />
+                    <ui:NavigationViewItem Content="关于" Tag="about" Icon="{ui:SymbolIcon Info24}" Click="OnNavItemClick" />
+                </ui:NavigationView.MenuItems>
+            </ui:NavigationView>
+            <ContentControl x:Name="PageHost" Margin="180,0,0,0" />
+        </Grid>
+    </Grid>
+</ui:FluentWindow>

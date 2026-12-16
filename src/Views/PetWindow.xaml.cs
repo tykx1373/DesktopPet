@@ -1,0 +1,375 @@
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Threading;
+using DesktopPet.Services;
+using DesktopPet.ViewModels;
+using Forms = System.Windows.Forms;
+
+namespace DesktopPet.Views;
+
+public partial class PetWindow : Window
+{
+    private const int GwlExStyle = -20;
+    private const long WsExTransparent = 0x20;
+    private const long WsExToolWindow = 0x80;
+    private const long WsExAppWindow = 0x40000;
+    private const double DragThreshold = 5.0;
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
+    private static extern IntPtr GetWindowLongPtr(IntPtr hWnd, int nIndex);
+
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")]
+    private static extern IntPtr SetWindowLongPtr(IntPtr hWnd, int nIndex, IntPtr dwNewLong);
+
+    [ComImport]
+    [Guid("56FDF344-FD6D-11D0-958A-006097C9A090")]
+    private class TaskbarListCom
+    {
+    }
+
+    [ComImport]
+    [Guid("56FDF342-FD6D-11D0-958A-006097C9A090")]
+    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface ITaskbarList
+    {
+        void HrInit();
+
+        void AddTab(IntPtr hwnd);
+
+        void DeleteTab(IntPtr hwnd);
+
+        void ActivateTab(IntPtr hwnd);
+
+        void SetActiveAlt(IntPtr hwnd);
+    }
+
+    private readonly DispatcherTimer _hitTimer;
+    private PetViewModel? _viewModel;
+    private SettingsViewModel? _settingsViewModel;
+    private WanderService? _wander;
+    private IntPtr _hwnd;
+    private bool _clickThrough;
+    private bool _leftPressed;
+    private bool _dragging;
+    private Point _dragStartCursor;
+    private double _dragStartLeft;
+    private double _dragStartTop;
+
+    public bool IsContextMenuOpen => PetMenuPopup.IsOpen;
+
+    public PetWindow()
+    {
+        InitializeComponent();
+
+        PositionInitially();
+
+        _hitTimer = new DispatcherTimer
+        {
+            Interval = TimeSpan.FromMilliseconds(20),
+        };
+        _hitTimer.Tick += (_, _) => UpdateClickThrough();
+
+        Loaded += (_, _) =>
+        {
+            HideFromTaskSwitcher();
+            _hitTimer.Start();
+            UpdateClickThrough();
+        };
+        SourceInitialized += (_, _) =>
+        {
+            _hwnd = new WindowInteropHelper(this).Handle;
+            HideFromTaskSwitcher();
+        };
+        Closed += (_, _) => _hitTimer.Stop();
+        KeyDown += OnWindowKeyDown;
+    }
+
+    private void HideFromTaskSwitcher()
+    {
+        if (_hwnd == IntPtr.Zero)
+        {
+            return;
+        }
+
+        // 桌宠只作为工具窗口存在，不出现在 Win+Tab 任务视图和 Alt+Tab 中
+        var style = GetWindowLongPtr(_hwnd, GwlExStyle).ToInt64();
+        style |= WsExToolWindow;
+        style &= ~WsExAppWindow;
+        SetWindowLongPtr(_hwnd, GwlExStyle, new IntPtr(style));
+
+        try
+        {
+            var taskbar = (ITaskbarList)new TaskbarListCom();
+            taskbar.HrInit();
+            taskbar.DeleteTab(_hwnd);
+            Marshal.FinalReleaseComObject(taskbar);
+        }
+        catch
+        {
+            // 忽略任务栏清理失败
+        }
+    }
+
+    public void Attach(PetViewModel viewModel, SettingsViewModel settingsViewModel, WanderService wander)
+    {
+        _viewModel = viewModel;
+        _settingsViewModel = settingsViewModel;
+        _wander = wander;
+
+        DataContext = _viewModel;
+        PetMenuPopup.DataContext = _settingsViewModel;
+    }
+
+    private void PositionInitially()
+    {
+        var area = SystemParameters.WorkArea;
+        Left = Math.Max(area.Left, area.Right - Width - 20);
+        Top = Math.Max(area.Top, area.Bottom - Height - 20);
+    }
+
+    private void OnWindowKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.F1)
+        {
+            _settingsViewModel?.OpenSettingsCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
+    private void OnPetMouseRightButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+
+        if (PetMenuPopup.IsOpen)
+        {
+            PetMenuPopup.IsOpen = false;
+            return;
+        }
+
+        if (_leftPressed || _dragging)
+        {
+            return;
+        }
+
+        _wander?.PauseFor(0.6);
+        PetMenuPopup.PlacementTarget = PetImage;
+        PetMenuPopup.IsOpen = true;
+    }
+
+    private void OnPetMenuClosed(object? sender, EventArgs e)
+    {
+        _wander?.PauseFor(0.4);
+    }
+
+    private void OnMenuActionClick(object sender, RoutedEventArgs e)
+    {
+        // 等命令执行完再关闭菜单
+        Dispatcher.BeginInvoke(new Action(() => PetMenuPopup.IsOpen = false), DispatcherPriority.Background);
+    }
+
+    private void OnPetMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (PetMenuPopup.IsOpen)
+        {
+            PetMenuPopup.IsOpen = false;
+            return;
+        }
+
+        _leftPressed = true;
+        _dragging = false;
+        _wander?.PauseFor(0.6);
+        _dragStartCursor = GetCursorDip();
+        _dragStartLeft = Left;
+        _dragStartTop = Top;
+        PetImage.CaptureMouse();
+        e.Handled = true;
+    }
+
+    private void OnPetMouseMove(object sender, MouseEventArgs e)
+    {
+        if (!_leftPressed && !_dragging)
+        {
+            return;
+        }
+
+        if (e.LeftButton != MouseButtonState.Pressed)
+        {
+            FinishLeftPress();
+            return;
+        }
+
+        var current = GetCursorDip();
+        var dx = current.X - _dragStartCursor.X;
+        var dy = current.Y - _dragStartCursor.Y;
+
+        if (!_dragging)
+        {
+            if (dx * dx + dy * dy < DragThreshold * DragThreshold)
+            {
+                return;
+            }
+
+            _dragging = true;
+            _viewModel?.CancelReaction();
+            _wander?.BeginDrag();
+            PetImage.Cursor = Cursors.SizeAll;
+        }
+
+        var left = _dragStartLeft + dx;
+        var top = _dragStartTop + dy;
+        ClampToScreen(ref left, ref top);
+        Left = left;
+        Top = top;
+        e.Handled = true;
+    }
+
+    private void OnPetMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (!_leftPressed && !_dragging)
+        {
+            return;
+        }
+
+        var wasDragging = _dragging;
+        _leftPressed = false;
+        _dragging = false;
+        PetImage.Cursor = Cursors.Hand;
+        if (PetImage.IsMouseCaptured)
+        {
+            PetImage.ReleaseMouseCapture();
+        }
+
+        if (wasDragging)
+        {
+            _wander?.OnDragEnd();
+        }
+        else
+        {
+            _viewModel?.StartRandomReaction();
+        }
+
+        e.Handled = true;
+    }
+
+    private void OnPetLostMouseCapture(object sender, MouseEventArgs e)
+    {
+        if (!_leftPressed && !_dragging)
+        {
+            return;
+        }
+
+        FinishLeftPress();
+    }
+
+    private void FinishLeftPress()
+    {
+        var wasDragging = _dragging;
+        _leftPressed = false;
+        _dragging = false;
+        PetImage.Cursor = Cursors.Hand;
+        if (PetImage.IsMouseCaptured)
+        {
+            PetImage.ReleaseMouseCapture();
+        }
+
+        if (wasDragging)
+        {
+            _wander?.OnDragEnd();
+        }
+    }
+
+    private Point GetCursorDip()
+    {
+        var position = Forms.Cursor.Position;
+        var dpi = VisualTreeHelper.GetDpi(this);
+        return new Point(position.X / dpi.DpiScaleX, position.Y / dpi.DpiScaleY);
+    }
+
+    private void ClampToScreen(ref double left, ref double top)
+    {
+        var virtualLeft = SystemParameters.VirtualScreenLeft;
+        var virtualTop = SystemParameters.VirtualScreenTop;
+        var virtualRight = virtualLeft + SystemParameters.VirtualScreenWidth;
+        var virtualBottom = virtualTop + SystemParameters.VirtualScreenHeight;
+
+        // 允许透明边缘稍微出屏，但保证宠物中心留在屏幕内
+        var minLeft = virtualLeft - Width / 2 + 24;
+        var maxLeft = virtualRight - Width / 2 - 24;
+        var minTop = virtualTop - Height / 2 + 24;
+        var maxTop = virtualBottom - Height / 2 - 24;
+
+        left = Math.Clamp(left, minLeft, Math.Max(minLeft, maxLeft));
+        top = Math.Clamp(top, minTop, Math.Max(minTop, maxTop));
+    }
+
+    private void UpdateClickThrough()
+    {
+        if (_hwnd == IntPtr.Zero || _viewModel == null)
+        {
+            return;
+        }
+
+        if (!IsVisible)
+        {
+            _viewModel.SetPointerOver(false);
+            SetClickThrough(true);
+            return;
+        }
+
+        if (_leftPressed || _dragging || PetMenuPopup.IsOpen)
+        {
+            _viewModel.SetPointerOver(false);
+            if (_leftPressed || _dragging)
+            {
+                // 按住期间保持原地不动
+                _wander?.PauseFor(0.6);
+            }
+
+            SetClickThrough(false);
+            return;
+        }
+
+        var cursor = Forms.Cursor.Position;
+        var local = PointFromScreen(new Point(cursor.X, cursor.Y));
+        var overPet = false;
+
+        if (local.X >= 0 && local.Y >= 0 && local.X <= ActualWidth && local.Y <= ActualHeight)
+        {
+            overPet = _viewModel.HitTest(local, ActualWidth, ActualHeight);
+        }
+
+        _viewModel.SetPointerOver(overPet);
+
+        if (overPet)
+        {
+            // 光标停在宠物上时暂停漫游，方便点击和拖动
+            _wander?.PauseFor(0.35);
+        }
+
+        SetClickThrough(!overPet);
+    }
+
+    private void SetClickThrough(bool value)
+    {
+        if (_hwnd == IntPtr.Zero || _clickThrough == value)
+        {
+            return;
+        }
+
+        _clickThrough = value;
+        var style = GetWindowLongPtr(_hwnd, GwlExStyle).ToInt64();
+        if (value)
+        {
+            style |= WsExTransparent;
+        }
+        else
+        {
+            style &= ~WsExTransparent;
+        }
+
+        SetWindowLongPtr(_hwnd, GwlExStyle, new IntPtr(style));
+    }
+}
