@@ -93,10 +93,12 @@ public sealed class UpdateService
         }
         catch (OperationCanceledException)
         {
+            LogService.Warn("检查更新超时");
             return new UpdateCheckResult(false, false, current, current, ReleasesUrl, "", "检查更新超时，请检查网络连接后重试。");
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            LogService.Warn("检查更新失败", ex);
             return new UpdateCheckResult(false, false, current, current, ReleasesUrl, "", "检查更新失败，请检查网络连接后重试。");
         }
     }

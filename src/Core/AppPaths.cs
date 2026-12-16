@@ -19,6 +19,8 @@ public sealed class AppPaths
 
     public string CacheDirectory { get; }
 
+    public string BuiltinDirectory { get; }
+
     public AppPaths(string? dataDirectory = null)
     {
         DataDirectory = dataDirectory ?? Path.Combine(
@@ -30,5 +32,6 @@ public sealed class AppPaths
         CustomPetsDirectory = Path.Combine(CustomDirectory, "pets");
         CustomReactionsDirectory = Path.Combine(CustomDirectory, "reactions");
         CacheDirectory = Path.Combine(DataDirectory, "cache");
+        BuiltinDirectory = Path.Combine(DataDirectory, "builtin");
     }
 }

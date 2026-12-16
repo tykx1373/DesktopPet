@@ -8,7 +8,7 @@
                        FontSize="26"
                        FontWeight="SemiBold"
                        Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-            <TextBlock Text="开机启动、托盘常驻与配置文件"
+            <TextBlock Text="开机启动、托盘常驻、配置文件与运行日志"
                        Margin="0,4,0,0"
                        Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
 
@@ -64,6 +64,29 @@
                                TextWrapping="Wrap" />
                     <Button Content="打开配置文件夹"
                             Command="{Binding OpenConfigFolderCommand}"
+                            HorizontalAlignment="Left"
+                            Padding="14,6"
+                            Margin="0,12,0,0" />
+                </StackPanel>
+            </ui:Card>
+
+            <ui:Card Padding="18" Margin="0,12,0,0">
+                <StackPanel>
+                    <TextBlock Text="运行日志"
+                               FontSize="15"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                    <TextBlock Text="程序会按天记录启动、形象加载、素材包导入、检查更新与异常信息（单个文件超过 2 MB 自动滚动，保留 14 天）。反馈 Bug 时可打开日志文件夹并附上最近几天的日志。"
+                               Margin="0,6,0,0"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding LogPath}"
+                               Margin="0,4,0,0"
+                               FontSize="12"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               TextWrapping="Wrap" />
+                    <Button Content="打开日志文件夹"
+                            Command="{Binding OpenLogFolderCommand}"
                             HorizontalAlignment="Left"
                             Padding="14,6"
                             Margin="0,12,0,0" />

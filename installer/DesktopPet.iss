@@ -9,7 +9,7 @@
 #endif
 
 #define MyAppName "桌面宠物"
-#define MyAppVersion "1.8.0"
+#define MyAppVersion "1.9.0"
 #define MyAppPublisher "DesktopPet"
 #define MyAppExeName "DesktopPet.exe"
 
@@ -30,7 +30,7 @@ WizardStyle=modern
 PrivilegesRequired={#MyPrivileges}
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-VersionInfoVersion=1.8.0.0
+VersionInfoVersion=1.9.0.0
 VersionInfoProductName={#MyAppName}
 VersionInfoDescription={#MyAppName} 安装程序
 

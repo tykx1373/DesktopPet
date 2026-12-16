@@ -10,11 +10,12 @@
 
 [GitHub 仓库](https://github.com/tykx1373/DesktopPet) · [提建议 / 反馈问题](https://github.com/tykx1373/DesktopPet/issues/new) · [更新日志](CHANGELOG.md) · [第三方素材与许可说明](THIRD_PARTY_NOTICES.md)
 
-> **素材声明**：本仓库与程序本身不包含任何第三方角色素材（图标为通用爪印图标）；角色形象、动作与音频需通过素材包（`.zip`）或「自定义」功能由用户自行导入。导入素材的版权归各自权利人所有，仅供个人非商业使用，请勿商用或二次分发。
+> **素材声明**：本仓库与程序内置 dot 画风奶蛙示例形象素材（位于 `assets/builtin/`）；其余角色素材不内置，需通过素材包（`.zip`）或「自定义」功能由用户自行导入。所有素材的版权归各自权利人及原作者所有，仅供个人非商业使用，请勿商用或二次分发。
 
 ## 功能
 
-- **素材包导入**：首次启动默认没有桌宠形象，在「设置 → 自定义 → 导入素材包（.zip）」导入素材包后即可使用；素材包保存在 `%APPDATA%\DesktopPet\packs`，可在页面中查看和删除
+- **开箱即用**：内置 dot 画风奶蛙 4 套形象（捧橘、抱臂、招手、原版）、多个点击动作、眼神 / 眨眼、长序列大笑与笑声，无需导入素材包即可使用
+- **素材包导入**：可在「设置 → 自定义 → 导入素材包（.zip）」导入额外形象素材；素材包保存在 `%APPDATA%\DesktopPet\packs`，可在页面中查看和删除
 - 支持素材包内的丰富能力：
   - 多套可切换形象（帧动画 / 静态图）
   - 点击互动反应（静态图、帧动画、长序列动画、程序效果如蹦跳 / 摇头晃脑）
@@ -26,11 +27,12 @@
 - 悬停在桌宠上滚动鼠标滚轮可调整大小（100–400，每次 10px）
 - 自由活动：自己在桌面上随机走动、停下休息（可开关、可调速度）；光标悬停在桌宠上会暂时停住，方便点击或拖动
 - 空闲自动互动：长时间没有操作时偶尔自己做一个小动作（可开关）
+- 自动轮播形象：开启后每隔 20 秒自动切换到下一个可用形象（拖动、悬停或互动时暂停，默认关闭）
 - 深色 Fluent 设置窗口：左侧导航（桌宠 / 外观 / 自定义 / 系统 / 关于）
-  - 桌宠页：形象卡片选择、自由活动、漫游速度、互动音效开关、空闲自动互动开关
+  - 桌宠页：形象卡片选择、自由活动、漫游速度、互动音效开关、空闲自动互动开关、自动轮播形象开关
   - 外观页：大小与帧率滑块 + 快捷预设按钮
   - 自定义页：导入 / 删除素材包；导入单个 PNG / JPG / BMP / GIF 作为自定义形象或点击动作；管理并删除任意动作（素材包动作可通过「恢复默认动作」找回）；每个素材包、形象和动作都支持「打开文件夹」定位资源
-  - 系统页：开机自启、托盘说明、配置文件路径与「打开配置文件夹」
+  - 系统页：开机自启、托盘说明、配置文件路径与「打开配置文件夹」、运行日志路径与「打开日志文件夹」
   - 关于页：版本信息、「检查更新」「查看更新日志」、简短简介与项目链接（GitHub 仓库 / 使用说明 / 提建议 / 反馈问题）
 - 右键桌宠弹出深色快捷菜单：切换形象缩略图、自由活动、开机自启、互动一下、打开设置、退出
 - 设置入口：右键桌宠 → 打开设置、托盘菜单、设置页（F1 仅在桌宠窗口聚焦时生效）；单击与连点只触发互动反应
@@ -39,13 +41,18 @@
 - 不出现在 Win+Tab 任务视图与 Alt+Tab 切换列表中
 - 开机自启：写入 / 移除当前用户 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 启动项
 - 检查更新：读取 GitHub Releases 最新版本并与当前版本比较
+- 运行日志：按天写入 `%APPDATA%\DesktopPet\logs`，记录启动、资源加载、导入操作、检查更新与未处理异常（含堆栈），超过 2 MB 自动滚动、保留 14 天、用户名脱敏；反馈 Bug 时可附带日志
 - 配置保存到 `%APPDATA%\DesktopPet\settings.json`（滑块调整时合并写入，避免拖动卡顿）
 
-## 首次使用：导入素材包
+## 内置形象与导入素材包
 
-1. 获取素材包压缩包（例如 `DesktopPet-PetPack-1.1.0.zip`，**不随本仓库分发**）。
+程序内置 dot 画风奶蛙形象（捧橘、抱臂、招手、原版），首次启动即可直接使用，无需导入素材包；内置资源会释放到 `%APPDATA%\DesktopPet\builtin`，可在「自定义」页定位对应文件夹。
+
+如需更多角色素材：
+
+1. 获取素材包压缩包（例如 `DesktopPet-PetPack-1.2.0.zip`，**不随本仓库分发**）。
 2. 启动程序，打开「设置 → 自定义」。
-3. 点击「导入素材包（.zip）…」选择压缩包；导入成功后到「桌宠」页即可切换形象。
+3. 点击「导入素材包（.zip）…」选择压缩包；导入成功后到「桌宠」页即可切换形象（已内置的形象不会重复显示）。
 
 也可以在「自定义」页直接导入单张 PNG / JPG / GIF 作为自己的形象或点击动作（透明底图片保留透明，纯色背景会自动抠除）。
 
@@ -94,17 +101,23 @@
 ├── app.manifest                    # PerMonitorV2 DPI 感知
 ├── CHANGELOG.md                    # 开发日志 / 更新记录
 ├── assets/
-│   └── app.ico                     # 通用爪印图标（不含角色形象）
+│   ├── app.ico                     # 通用爪印图标
+│   └── builtin/                    # 内置 dot 画风奶蛙素材（manifest.json + pets / reactions / audio）
+│       ├── manifest.json
+│       ├── files.txt               # 内置资源释放清单
+│       ├── pets/                   # 捧橘 / 抱臂 / 招手 / 原版（look / blink）
+│       ├── reactions/              # 点击动作帧与长序列大笑
+│       └── audio/                  # 互动音效
 ├── installer/
 │   └── DesktopPet.iss             # Inno Setup 安装脚本
 ├── src/
 │   ├── Core/
-│   │   └── AppPaths.cs             # 运行数据目录集中定义（配置、素材包、自定义素材、缓存）
+│   │   └── AppPaths.cs             # 运行数据目录集中定义（配置、素材包、自定义素材、内置资源、缓存）
 │   ├── Models/                     # AppSettings、PetDefinition、SpriteFrame、ReactionDefinition、PetPackManifest 等
 │   ├── Services/
-│   │   ├── System/                 # SettingsService、AutoStartService、SingleInstanceService、ShellService、FileDialogService、UpdateService
+│   │   ├── System/                 # SettingsService、AutoStartService、SingleInstanceService、ShellService、FileDialogService、UpdateService、LogService
 │   │   ├── Assets/                 # PackService（zip 导入）、CustomAssetService（图片 / GIF 导入）
-│   │   ├── Pets/                   # SpriteLibrary（资源加载）、PetLibraryManager（素材生命周期）、WanderService、SoundService
+│   │   ├── Pets/                   # SpriteLibrary（资源加载与去重）、BuiltInAssetService（内置资源释放）、PetLibraryManager（素材生命周期）、WanderService、SoundService
 │   │   └── UI/                     # TrayIconService、DarkMenuRenderer
 │   ├── ViewModels/                 # SettingsViewModel、PetViewModel、PetOptionViewModel、ReactionOptionViewModel、PackOptionViewModel
 │   └── Views/                      # PetWindow、SettingsWindow、Pages/*
@@ -123,6 +136,8 @@
 ├── packs\<素材包id>\               # 导入的素材包（manifest.json + 素材目录）
 ├── custom\pets\<id>\               # 单独导入的自定义形象
 ├── custom\reactions\<id>\          # 单独导入的自定义动作
+├── builtin\                        # 内置形象资源（首次启动自动释放）
+├── logs\                           # 运行日志（按天、2 MB 滚动、保留 14 天）
 └── cache\                          # 缓存文件
 ```
 
@@ -134,6 +149,7 @@
 - **点击**：轻点桌宠播放随机反应，连续点击会连续切换反应（不会误开设置）
 - **滚轮**：光标悬停在桌宠上滚动滚轮调整大小
 - **右键 → 互动一下**：快捷触发一次随机反应
+- **自动轮播**：设置 → 桌宠 → 「自动轮播形象」，开启后定时切换形象
 - **打开设置**：右键桌宠 → 「打开设置」，或使用托盘菜单
 - **托盘**：程序常驻系统托盘，关闭设置窗口只会隐藏，不会退出
 - **检查更新 / 更新日志**：设置 → 关于 → 「检查更新」「查看更新日志」
@@ -141,7 +157,7 @@
 
 ## 反馈与建议
 
-- 使用建议、功能需求、Bug 反馈：欢迎到 [GitHub Issues](https://github.com/tykx1373/DesktopPet/issues/new) 提交。
+- 使用建议、功能需求、Bug 反馈：欢迎到 [GitHub Issues](https://github.com/tykx1373/DesktopPet/issues/new) 提交；Bug 反馈建议附上「设置 → 系统 → 打开日志文件夹」里的最近日志。
 - 版权 / 素材问题或下架请求：同样可通过 GitHub Issues 联系，我们会在核实后尽快处理。
 - 程序内「设置 → 关于」提供了检查更新、查看更新日志、GitHub 仓库与提建议 / 反馈问题按钮。
 - 仓库地址：<https://github.com/tykx1373/DesktopPet>
@@ -167,7 +183,7 @@ dotnet restore DesktopPet.csproj --source https://repo.huaweicloud.com/repositor
 
 ## 发布与打包
 
-发布自包含单文件 exe（程序本身不含第三方角色素材）：
+发布自包含单文件 exe（程序包含内置 dot 画风奶蛙素材）：
 
 ```powershell
 dotnet restore DesktopPet.csproj -r win-x64
@@ -177,16 +193,16 @@ dotnet publish DesktopPet.csproj -c Release -r win-x64 --self-contained true `
   -o dist/publish
 ```
 
-- 便携版：`dist/publish/DesktopPet.exe` 压缩为 `dist/DesktopPet-Portable-1.8.0-win-x64.zip`
+- 便携版：`dist/publish/DesktopPet.exe` 压缩为 `dist/DesktopPet-Portable-1.9.0-win-x64.zip`
 - 安装包（需安装 Inno Setup 6）：
 
 ```powershell
 & "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" installer\DesktopPet.iss
 ```
 
-生成 `dist/DesktopPet-Setup-1.8.0.exe`：为所有用户安装到 `C:\Program Files\DesktopPet`，创建开始菜单快捷方式，可选桌面快捷方式与开机自启，带卸载项。
+生成 `dist/DesktopPet-Setup-1.9.0.exe`：为所有用户安装到 `C:\Program Files\DesktopPet`，创建开始菜单快捷方式，可选桌面快捷方式与开机自启，带卸载项。
 
-- 素材包（另行分发，**不在本仓库内**）：`dist/DesktopPet-PetPack-1.1.0.zip`。
+- 素材包（另行分发，**不在本仓库内**）：`dist/DesktopPet-PetPack-1.2.0.zip`（仅包含额外形象素材，不含已内置的奶蛙）。
 
 ### 检查更新原理
 
@@ -194,8 +210,8 @@ dotnet publish DesktopPet.csproj -c Release -r win-x64 --self-contained true `
 
 ## 素材与许可
 
-- **本仓库与程序不内置任何第三方角色素材**；导入素材的版权归各自权利人所有。
-- **程序代码**采用 GPL-3.0 许可证，详见 [LICENSE](LICENSE)；该许可仅覆盖代码，不覆盖任何第三方角色素材与音频。
+- 程序内置 dot 画风奶蛙示例形象、动作帧与音频（`assets/builtin/`），其版权归各自权利人及原作者所有，仅供个人非商业使用；其余导入素材的版权归各自权利人所有。
+- **程序代码**采用 GPL-3.0 许可证，详见 [LICENSE](LICENSE)；该许可仅覆盖代码，不覆盖任何角色素材与音频。
 - 许可与来源说明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)，更新内容见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 致谢

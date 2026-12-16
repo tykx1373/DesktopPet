@@ -35,35 +35,44 @@ public sealed class PackService
 
         foreach (var dir in Directory.GetDirectories(_packsDir).OrderBy(d => d, StringComparer.OrdinalIgnoreCase))
         {
-            try
+            var manifest = TryLoadManifest(dir);
+            if (manifest != null)
             {
-                var manifestPath = Path.Combine(dir, "manifest.json");
-                if (!File.Exists(manifestPath))
-                {
-                    continue;
-                }
-
-                var manifest = JsonSerializer.Deserialize<PetPackManifest>(File.ReadAllText(manifestPath), JsonOptions);
-                if (manifest == null || manifest.Format != 1)
-                {
-                    continue;
-                }
-
-                manifest.Id = Path.GetFileName(dir);
-                if (string.IsNullOrWhiteSpace(manifest.Name))
-                {
-                    manifest.Name = manifest.Id;
-                }
-
                 list.Add((manifest, dir));
-            }
-            catch
-            {
-                // 忽略损坏的素材包
             }
         }
 
         return list;
+    }
+
+    public static PetPackManifest? TryLoadManifest(string dir)
+    {
+        try
+        {
+            var manifestPath = Path.Combine(dir, "manifest.json");
+            if (!File.Exists(manifestPath))
+            {
+                return null;
+            }
+
+            var manifest = JsonSerializer.Deserialize<PetPackManifest>(File.ReadAllText(manifestPath), JsonOptions);
+            if (manifest == null || manifest.Format != 1)
+            {
+                return null;
+            }
+
+            manifest.Id = Path.GetFileName(dir);
+            if (string.IsNullOrWhiteSpace(manifest.Name))
+            {
+                manifest.Name = manifest.Id;
+            }
+
+            return manifest;
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     public string ImportPack(string zipPath)

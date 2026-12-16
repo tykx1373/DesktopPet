@@ -36,6 +36,7 @@ public partial class PetViewModel : ObservableObject
     private double _dragElapsed;
     private double _dropElapsed = -1;
     private double _nextIdleReaction = 12.0;
+    private double _rotateElapsed;
 
     private SpriteFrame? _activeFrame;
 
@@ -64,6 +65,9 @@ public partial class PetViewModel : ObservableObject
 
     /// <summary>空闲自动互动的额外条件（例如窗口可见、设置窗未打开）。</summary>
     public Func<bool>? AutoInteractGuard { get; set; }
+
+    /// <summary>自动轮播到下一个形象时调用。</summary>
+    public Action? NextPetRequested { get; set; }
 
     public PetViewModel(SpriteLibrary library, SettingsService settings, WanderService wander, SoundService sound)
     {
@@ -320,6 +324,7 @@ public partial class PetViewModel : ObservableObject
             _lookValue = 0;
             _dragging = false;
             _dropElapsed = -1;
+            _rotateElapsed = 0;
             _nextBlink = _animTime + 4.0 + _random.NextDouble() * 4.0;
             _nextIdleReaction = _animTime + 16.0 + _random.NextDouble() * 16.0;
             _sound.Stop();
@@ -454,6 +459,21 @@ public partial class PetViewModel : ObservableObject
             {
                 TryAutoReaction();
             }
+        }
+
+        if (_settings.Current.AutoRotateEnabled && !_dragging && !_pointerOver && _reaction == null && !_resting
+            && (AutoInteractGuard?.Invoke() ?? true))
+        {
+            _rotateElapsed += dt;
+            if (_rotateElapsed >= 20.0)
+            {
+                _rotateElapsed = 0;
+                NextPetRequested?.Invoke();
+            }
+        }
+        else
+        {
+            _rotateElapsed = 0;
         }
 
         var petHasLook = pet.LookFrames is { Count: > 0 };

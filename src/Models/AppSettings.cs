@@ -17,4 +17,6 @@ public sealed class AppSettings
     public bool SoundEnabled { get; set; } = true;
 
     public bool AutoInteractEnabled { get; set; } = true;
+
+    public bool AutoRotateEnabled { get; set; }
 }

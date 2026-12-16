@@ -42,6 +42,9 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private bool _autoInteractEnabled;
 
+    [ObservableProperty]
+    private bool _autoRotateEnabled;
+
     private string _selectedPetId;
 
     [ObservableProperty]
@@ -104,9 +107,11 @@ public partial class SettingsViewModel : ObservableObject
     private bool _isCheckingUpdates;
 
     public string VersionText =>
-        $"版本 {typeof(SettingsViewModel).Assembly.GetName().Version?.ToString(3) ?? "1.8.0"}";
+        $"版本 {typeof(SettingsViewModel).Assembly.GetName().Version?.ToString(3) ?? "1.9.0"}";
 
     public string SettingsPath => _settings.FilePath;
+
+    public string LogPath => LogService.LogDirectory ?? "";
 
     public SettingsViewModel(
         SettingsService settings,
@@ -137,6 +142,7 @@ public partial class SettingsViewModel : ObservableObject
         _autoStart = autoStart.IsEnabled();
         _soundEnabled = settings.Current.SoundEnabled;
         _autoInteractEnabled = settings.Current.AutoInteractEnabled;
+        _autoRotateEnabled = settings.Current.AutoRotateEnabled;
 
         var current = _library.Pets.FirstOrDefault(p => p.Id == settings.Current.SelectedPetId) ?? _library.Pets.FirstOrDefault();
         _selectedPetId = current?.Id ?? settings.Current.SelectedPetId;
@@ -273,6 +279,12 @@ public partial class SettingsViewModel : ObservableObject
     partial void OnAutoInteractEnabledChanged(bool value)
     {
         _settings.Current.AutoInteractEnabled = value;
+        _settings.ApplyChange();
+    }
+
+    partial void OnAutoRotateEnabledChanged(bool value)
+    {
+        _settings.Current.AutoRotateEnabled = value;
         _settings.ApplyChange();
     }
 
@@ -537,6 +549,7 @@ public partial class SettingsViewModel : ObservableObject
 
     private static void ShowError(string title, Exception ex)
     {
+        LogService.Error($"{title}：{ex.Message}", ex);
         MessageBox.Show(ex.Message, title, MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 
@@ -557,6 +570,22 @@ public partial class SettingsViewModel : ObservableObject
         catch
         {
             // 打开资源管理器失败时忽略
+        }
+    }
+
+    [RelayCommand]
+    private void OpenLogFolder()
+    {
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(LogService.LogDirectory))
+            {
+                _shell.OpenFolder(LogService.LogDirectory);
+            }
+        }
+        catch (Exception ex)
+        {
+            ShowError("打开日志文件夹失败", ex);
         }
     }
 
@@ -592,15 +621,19 @@ public partial class SettingsViewModel : ObservableObject
             var result = await _updates.CheckAsync();
             if (!result.Success)
             {
+                LogService.Warn($"检查更新失败：{result.Message}");
                 MessageBox.Show(result.Message, "检查更新", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
             if (!result.HasUpdate)
             {
+                LogService.Info($"检查更新：当前已是最新版本 {result.CurrentVersion}");
                 MessageBox.Show(result.Message, "检查更新", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
+
+            LogService.Info($"检查更新：发现新版本 {result.LatestVersion}（当前 {result.CurrentVersion}）");
 
             var notes = result.Notes.Trim();
             if (notes.Length > 600)

@@ -1,3 +1,4 @@
+using System.IO;
 using DesktopPet.Models;
 
 namespace DesktopPet.Services;
@@ -27,6 +28,7 @@ public sealed class PetLibraryManager
     public void Initialize()
     {
         _library.Load(_settings.Current);
+        LogService.Info($"资源库加载完成：形象 {_library.Pets.Count} 个，素材包 {_packService.LoadPacks().Count} 个");
     }
 
     public List<(PetPackManifest Manifest, string Directory)> LoadPacks()
@@ -38,6 +40,7 @@ public sealed class PetLibraryManager
     {
         var id = _packService.ImportPack(zipPath);
         _library.Load(_settings.Current);
+        LogService.Info($"素材包导入完成：id={id}，文件={Path.GetFileName(zipPath)}，当前形象数={_library.Pets.Count}");
         return id;
     }
 
@@ -45,12 +48,14 @@ public sealed class PetLibraryManager
     {
         _packService.DeletePack(id);
         _library.Load(_settings.Current);
+        LogService.Info($"素材包已删除：id={id}，当前形象数={_library.Pets.Count}");
     }
 
     public string ImportPet(string sourcePath)
     {
         var id = _customAssets.ImportPet(sourcePath);
         _library.Load(_settings.Current);
+        LogService.Info($"自定义形象导入完成：id={id}，文件={Path.GetFileName(sourcePath)}");
         return id;
     }
 
@@ -58,18 +63,21 @@ public sealed class PetLibraryManager
     {
         _customAssets.DeletePet(id);
         _library.Load(_settings.Current);
+        LogService.Info($"自定义形象已删除：id={id}");
     }
 
     public void ImportReaction(string sourcePath, string targetPetId)
     {
         _customAssets.ImportReaction(sourcePath, targetPetId);
         _library.Load(_settings.Current);
+        LogService.Info($"自定义动作导入完成：目标形象={targetPetId}，文件={Path.GetFileName(sourcePath)}");
     }
 
     public void DeleteCustomReaction(string id)
     {
         _customAssets.DeleteReaction(id);
         _library.Load(_settings.Current);
+        LogService.Info($"自定义动作已删除：id={id}");
     }
 
     public void RemoveReaction(string id)
@@ -86,6 +94,7 @@ public sealed class PetLibraryManager
         }
 
         _library.Load(_settings.Current);
+        LogService.Info($"已隐藏动作：id={id}");
     }
 
     public void RestoreRemovedReactions()
@@ -97,6 +106,7 @@ public sealed class PetLibraryManager
 
         _settings.Current.RemovedReactionIds.Clear();
         _library.Load(_settings.Current);
+        LogService.Info("已恢复默认动作");
     }
 
     public string? GetPetDirectory(string? petId)

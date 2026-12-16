@@ -12,7 +12,7 @@
     <RootNamespace>DesktopPet</RootNamespace>
     <ApplicationIcon>assets\app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.8.0</Version>
+    <Version>1.9.0</Version>
     <AssemblyTitle>桌面宠物</AssemblyTitle>
     <Product>桌面宠物</Product>
     <Company>DesktopPet</Company>
@@ -33,6 +33,8 @@
   <ItemGroup>
     <Resource Include="assets\**\*.png" />
     <Resource Include="assets\**\*.wav" />
+    <Resource Include="assets\**\*.json" />
+    <Resource Include="assets\**\*.txt" />
     <Resource Include="assets\app.ico" />
   </ItemGroup>
 

@@ -9,13 +9,15 @@ public sealed class SpriteLibrary
 {
     private readonly CustomAssetService _customAssets;
     private readonly PackService _packService;
+    private readonly BuiltInAssetService _builtIn;
 
     public List<PetDefinition> Pets { get; } = [];
 
-    public SpriteLibrary(CustomAssetService customAssets, PackService packService)
+    public SpriteLibrary(CustomAssetService customAssets, PackService packService, BuiltInAssetService builtIn)
     {
         _customAssets = customAssets;
         _packService = packService;
+        _builtIn = builtIn;
     }
 
     public void Load(AppSettings settings)
@@ -23,12 +25,32 @@ public sealed class SpriteLibrary
         Pets.Clear();
         var removed = new HashSet<string>(settings.RemovedReactionIds ?? []);
         var customReactions = LoadCustomReactions(removed);
+        var seenPetIds = new HashSet<string>(StringComparer.Ordinal);
 
-        // 素材包中的形象与动作
+        // 内置形象优先，其次是素材包中的形象与动作
+        var sources = new List<(PetPackManifest Manifest, string Dir, bool BuiltIn)>();
+        var builtInDir = _builtIn.EnsureExtracted();
+        var builtInManifest = PackService.TryLoadManifest(builtInDir);
+        if (builtInManifest != null)
+        {
+            sources.Add((builtInManifest, builtInDir, true));
+        }
+
         foreach (var (manifest, packDir) in _packService.LoadPacks())
+        {
+            sources.Add((manifest, packDir, false));
+        }
+
+        foreach (var (manifest, packDir, isBuiltIn) in sources)
         {
             foreach (var packPet in manifest.Pets)
             {
+                var petId = string.IsNullOrWhiteSpace(packPet.Id) ? "pack-pet-" + Guid.NewGuid().ToString("N")[..8] : packPet.Id;
+                if (!seenPetIds.Add(petId))
+                {
+                    continue;
+                }
+
                 var frames = LoadFramesFromPackDir(packDir, packPet.FramesDir);
                 List<SpriteFrame>? lookFrames = LoadOptionalFrames(packDir, packPet.LookDir);
                 var blinkLow = LoadOptionalFrames(packDir, packPet.BlinkLowDir);
@@ -44,7 +66,6 @@ public sealed class SpriteLibrary
                     continue;
                 }
 
-                var petId = string.IsNullOrWhiteSpace(packPet.Id) ? "pack-pet-" + Guid.NewGuid().ToString("N")[..8] : packPet.Id;
                 var petResourceDir = string.IsNullOrWhiteSpace(packPet.FramesDir) ? packDir : ResolvePackPath(packDir, packPet.FramesDir);
                 var reactions = new List<ReactionDefinition>();
                 foreach (var packReaction in packPet.Reactions)
@@ -140,7 +161,7 @@ public sealed class SpriteLibrary
                 {
                     Id = petId,
                     Name = string.IsNullOrWhiteSpace(packPet.Name) ? petId : packPet.Name,
-                    Group = string.IsNullOrWhiteSpace(packPet.Group) ? "素材包" : packPet.Group,
+                    Group = string.IsNullOrWhiteSpace(packPet.Group) ? (isBuiltIn ? "内置" : "素材包") : packPet.Group,
                     IdleFrames = frames,
                     Reactions = reactions,
                     LookFrames = lookFrames,

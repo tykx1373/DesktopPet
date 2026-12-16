@@ -1,4 +1,6 @@
 using System.Windows;
+using System.Windows.Threading;
+using DesktopPet.Core;
 using DesktopPet.Services;
 using DesktopPet.ViewModels;
 using DesktopPet.Views;
@@ -24,9 +26,16 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        var paths = new AppPaths();
+        LogService.Initialize(paths);
+        RegisterGlobalExceptionHandlers();
+
+        LogService.Info($"启动参数：{string.Join(' ', e.Args)}");
+
         if (e.Args.Contains("--clear-autostart"))
         {
             new AutoStartService().SetEnabled(false);
+            LogService.Info("已清除开机自启项");
             Shutdown();
             return;
         }
@@ -35,6 +44,7 @@ public partial class App : Application
         if (!_singleInstance.IsFirstInstance)
         {
             // 已有实例在运行：唤醒它并打开设置窗口，本次启动直接退出
+            LogService.Info("检测到已有实例，转发激活请求后退出");
             _singleInstance.NotifyExistingInstance();
             _singleInstance.Dispose();
             _singleInstance = null;
@@ -46,15 +56,17 @@ public partial class App : Application
 
         ApplicationThemeManager.Apply(ApplicationTheme.Dark);
 
-        _settings = new SettingsService();
+        _settings = new SettingsService(paths);
         _settings.Load();
         _autoStart = new AutoStartService();
 
         var customAssets = new CustomAssetService(_settings);
         var packService = new PackService(_settings);
-        _library = new SpriteLibrary(customAssets, packService);
+        var builtInAssets = new BuiltInAssetService(_settings.Paths);
+        _library = new SpriteLibrary(customAssets, packService, builtInAssets);
         var libraryManager = new PetLibraryManager(_settings, _library, customAssets, packService);
         libraryManager.Initialize();
+        LogService.Info($"初始化完成：形象 {_library.Pets.Count} 个，素材包 {libraryManager.LoadPacks().Count} 个，当前形象={_settings.Current.SelectedPetId}");
 
         _petWindow = new PetWindow();
         _wander = new WanderService(_petWindow, _settings);
@@ -76,6 +88,7 @@ public partial class App : Application
             _petWindow.IsVisible &&
             !(_settingsWindow?.IsVisible ?? false) &&
             !_petWindow.IsContextMenuOpen;
+        _petViewModel.NextPetRequested = RotateToNextPet;
 
         _wander.AdditionalPause = () =>
             !_petWindow.IsVisible ||
@@ -98,6 +111,65 @@ public partial class App : Application
         {
             ShowSettingsWindow();
         }
+    }
+
+    private void RegisterGlobalExceptionHandlers()
+    {
+        DispatcherUnhandledException += OnDispatcherUnhandledException;
+        AppDomain.CurrentDomain.UnhandledException += OnDomainUnhandledException;
+        TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
+    }
+
+    private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        LogService.Error("界面线程未处理异常", e.Exception);
+        e.Handled = true;
+        try
+        {
+            MessageBox.Show(
+                "程序遇到了一点问题，已记录到日志。\n可在「设置 → 系统 → 打开日志文件夹」查看日志。",
+                "桌面宠物",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+        catch
+        {
+            // 提示失败时忽略
+        }
+    }
+
+    private static void OnDomainUnhandledException(object sender, UnhandledExceptionEventArgs e)
+    {
+        var exception = e.ExceptionObject as Exception ?? new Exception(e.ExceptionObject?.ToString() ?? "未知异常");
+        LogService.Error($"应用域未处理异常（即将终止={e.IsTerminating}）", exception);
+    }
+
+    private static void OnUnobservedTaskException(object? sender, UnobservedTaskExceptionEventArgs e)
+    {
+        LogService.Warn("后台任务未观察异常", e.Exception);
+        e.SetObserved();
+    }
+
+    private void RotateToNextPet()
+    {
+        if (_settingsViewModel == null || _settingsViewModel.Pets.Count < 2)
+        {
+            return;
+        }
+
+        var pets = _settingsViewModel.Pets;
+        var index = -1;
+        for (var i = 0; i < pets.Count; i++)
+        {
+            if (pets[i].Id == _settingsViewModel.SelectedPetId)
+            {
+                index = i;
+                break;
+            }
+        }
+
+        var next = pets[(index + 1) % pets.Count];
+        _settingsViewModel.SelectedPetId = next.Id;
     }
 
     private void EnsurePetVisibility()
@@ -200,6 +272,11 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        LogService.Info("应用退出");
+        DispatcherUnhandledException -= OnDispatcherUnhandledException;
+        AppDomain.CurrentDomain.UnhandledException -= OnDomainUnhandledException;
+        TaskScheduler.UnobservedTaskException -= OnUnobservedTaskException;
+
         if (_singleInstance != null)
         {
             _singleInstance.ActivationRequested -= OnActivationRequested;
