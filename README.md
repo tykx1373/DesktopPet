@@ -162,7 +162,7 @@
 
 ## 反馈与建议
 
-- 使用建议、功能需求、Bug 反馈：欢迎到 [GitHub Issues](https://github.com/tykx1373/DesktopPet/issues/new/choose) 按模板分类提交（Bug 反馈 / 功能建议 / 使用咨询）；也欢迎到置顶的「功能投票」Issue 给想优先实现的功能点 👍；Bug 反馈建议附上「设置 → 系统 → 打开日志文件夹」里的最近日志。
+- 使用建议、功能需求、Bug 反馈：欢迎到 [GitHub Issues](https://github.com/tykx1373/DesktopPet/issues/new/choose) 按模板分类提交（Bug 反馈 / 功能建议 / 使用咨询）；Bug 反馈建议附上「设置 → 系统 → 打开日志文件夹」里的最近日志。
 - 版权 / 素材问题或下架请求：同样可通过 GitHub Issues 联系，我们会在核实后尽快处理。
 - 仓库已配置中文标签分类（如 `bug`、`enhancement`、`question`、`needs-info`、`confirmed`、`assets` 等），方便跟踪处理进度。
 - 程序内「设置 → 关于」提供了检查更新、查看更新日志、GitHub 仓库与提建议 / 反馈问题按钮。
