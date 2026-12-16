@@ -52,6 +52,9 @@ public partial class SettingsViewModel : ObservableObject
     private bool _autoDockEnabled;
 
     [ObservableProperty]
+    private bool _hideOnFullscreenEnabled;
+
+    [ObservableProperty]
     private double _autoDockDelaySeconds;
 
     [ObservableProperty]
@@ -134,7 +137,7 @@ public partial class SettingsViewModel : ObservableObject
     private bool _isCheckingUpdates;
 
     public string VersionText =>
-        $"版本 {typeof(SettingsViewModel).Assembly.GetName().Version?.ToString(3) ?? "1.10.0"}";
+        $"版本 {typeof(SettingsViewModel).Assembly.GetName().Version?.ToString(3) ?? "1.10.1"}";
 
     public string SettingsPath => _settings.FilePath;
 
@@ -175,6 +178,7 @@ public partial class SettingsViewModel : ObservableObject
         _autoInteractEnabled = settings.Current.AutoInteractEnabled;
         _autoRotateEnabled = settings.Current.AutoRotateEnabled;
         _autoDockEnabled = settings.Current.AutoDockEnabled;
+        _hideOnFullscreenEnabled = settings.Current.HideOnFullscreenEnabled;
         _autoDockDelaySeconds = settings.Current.AutoDockDelaySeconds;
         _bubbleEnabled = settings.Current.BubbleEnabled;
         _bubbleLinesText = string.Join(Environment.NewLine, settings.Current.BubbleLines ?? []);
@@ -330,6 +334,12 @@ public partial class SettingsViewModel : ObservableObject
     partial void OnAutoDockEnabledChanged(bool value)
     {
         _settings.Current.AutoDockEnabled = value;
+        _settings.ApplyChange();
+    }
+
+    partial void OnHideOnFullscreenEnabledChanged(bool value)
+    {
+        _settings.Current.HideOnFullscreenEnabled = value;
         _settings.ApplyChange();
     }
 
@@ -829,6 +839,7 @@ public partial class SettingsViewModel : ObservableObject
         AutoInteractEnabled = s.AutoInteractEnabled;
         AutoRotateEnabled = s.AutoRotateEnabled;
         AutoDockEnabled = s.AutoDockEnabled;
+        HideOnFullscreenEnabled = s.HideOnFullscreenEnabled;
         AutoDockDelaySeconds = s.AutoDockDelaySeconds;
         BubbleEnabled = s.BubbleEnabled;
         BubbleLinesText = string.Join(Environment.NewLine, s.BubbleLines ?? []);

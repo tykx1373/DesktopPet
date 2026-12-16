@@ -202,6 +202,28 @@
             </ui:Card>
 
             <ui:Card Padding="18" Margin="0,12,0,0">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="全屏应用时隐藏"
+                                   FontSize="15"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                        <TextBlock Text="检测到前台应用全屏（游戏、视频、浏览器全屏等）时自动隐藏桌宠，退出全屏后自动恢复显示；手动隐藏的桌宠不会被自动显示"
+                                   Margin="0,4,0,0"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ui:ToggleSwitch Grid.Column="1"
+                                     VerticalAlignment="Center"
+                                     IsChecked="{Binding HideOnFullscreenEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                </Grid>
+            </ui:Card>
+
+            <ui:Card Padding="18" Margin="0,12,0,0">
                 <StackPanel>
                     <Grid>
                         <TextBlock Text="漫游速度"

@@ -28,10 +28,11 @@
 - 自由活动：自己在桌面上随机走动、停下休息（可开关、可调速度）；光标悬停在桌宠上会暂时停住，方便点击或拖动
 - 空闲自动互动：长时间没有操作时偶尔自己做一个小动作（可开关）
 - 待机自动贴边：一段时间没有互动后自动走到当前显示器最近的边缘并停留，沿边缘小范围活动，避免遮挡内容；等待时间可调（3–120 秒，默认 10 秒）
+- 全屏应用时隐藏：前台其他应用全屏（游戏、视频、浏览器全屏等）时自动隐藏桌宠，退出全屏后立即恢复显示；普通最大化窗口不触发，手动隐藏时不会被自动显示
 - 左键互动增强：点击时可能触发压扁拉伸 / 拉伸 / 弹性晃动等形变互动，也有概率触发已有动作与更换图片；静态形象没有动作时也会有形变反馈
 - 自动轮播形象：开启后每隔 20 秒自动切换到下一个可用形象（拖动、悬停或互动时暂停，默认关闭）
 - 深色 Fluent 设置窗口：左侧导航（桌宠 / 外观 / 提醒 / 自定义 / 系统 / 关于）
-  - 桌宠页：形象卡片选择、自由活动、待机自动贴边与等待时间、漫游速度、互动音效开关、空闲自动互动开关、自动轮播形象开关
+  - 桌宠页：形象卡片选择、自由活动、待机自动贴边与等待时间、全屏应用时隐藏、漫游速度、互动音效开关、空闲自动互动开关、自动轮播形象开关
   - 外观页：大小与帧率滑块 + 快捷预设按钮
   - 提醒页：点击气泡与自定义台词、喝水提醒、久坐提醒（气泡 + 动作 + 提示音）
   - 自定义页：导入 / 删除素材包；导入单个 PNG / JPG / BMP / GIF 作为自定义形象或点击动作；**高级导入向导**（帧文件夹 / 图片 / GIF、眨眼帧、长序列动作、WAV 音效、保持最后一帧，自动生成素材包并可导出 zip）；支持拖拽 `.zip` 或图片 / GIF 导入；管理并删除任意动作（素材包动作可通过「恢复默认动作」找回）；每个素材包、形象和动作都支持「打开文件夹」定位资源；导入同 ID 素材包会提示版本检查
@@ -119,7 +120,7 @@
 │   │   └── AppPaths.cs             # 运行数据目录集中定义（配置、素材包、自定义素材、内置资源、缓存）
 │   ├── Models/                     # AppSettings、PetDefinition、SpriteFrame、ReactionDefinition、PetPackManifest 等
 │   ├── Services/
-│   │   ├── System/                 # SettingsService、AutoStartService、SingleInstanceService、ShellService、FileDialogService、UpdateService、LogService
+│   │   ├── System/                 # SettingsService、AutoStartService、SingleInstanceService、ShellService、FileDialogService、UpdateService、LogService、BackupService、FullscreenWatcherService
 │   │   ├── Assets/                 # PackService（zip 导入）、CustomAssetService（图片 / GIF 导入）
 │   │   ├── Pets/                   # SpriteLibrary（资源加载与去重）、BuiltInAssetService（内置资源释放）、PetLibraryManager（素材生命周期）、WanderService、SoundService
 │   │   └── UI/                     # TrayIconService、DarkMenuRenderer
@@ -198,14 +199,14 @@ dotnet publish DesktopPet.csproj -c Release -r win-x64 --self-contained true `
   -o dist/publish
 ```
 
-- 便携版：`dist/publish/DesktopPet.exe` 压缩为 `dist/DesktopPet-Portable-1.10.0-win-x64.zip`
+- 便携版：`dist/publish/DesktopPet.exe` 压缩为 `dist/DesktopPet-Portable-1.10.1-win-x64.zip`
 - 安装包（需安装 Inno Setup 6）：
 
 ```powershell
 & "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" installer\DesktopPet.iss
 ```
 
-生成 `dist/DesktopPet-Setup-1.10.0.exe`：为所有用户安装到 `C:\Program Files\DesktopPet`，创建开始菜单快捷方式，可选桌面快捷方式与开机自启，带卸载项。
+生成 `dist/DesktopPet-Setup-1.10.1.exe`：为所有用户安装到 `C:\Program Files\DesktopPet`，创建开始菜单快捷方式，可选桌面快捷方式与开机自启，带卸载项。
 
 - 素材包（另行分发，**不在本仓库内**）：`dist/DesktopPet-PetPack-1.2.0.zip`（仅包含额外形象素材，不含已内置的奶蛙）。
 

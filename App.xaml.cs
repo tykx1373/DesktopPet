@@ -19,6 +19,8 @@ public partial class App : Application
     private PetViewModel? _petViewModel;
     private SettingsViewModel? _settingsViewModel;
     private ReminderService? _reminder;
+    private FullscreenWatcherService? _fullscreenWatcher;
+    private bool _hiddenByFullscreen;
     private TrayIconService? _tray;
     private PetWindow? _petWindow;
     private SettingsWindow? _settingsWindow;
@@ -99,6 +101,9 @@ public partial class App : Application
         _reminder = new ReminderService(_settings);
         _reminder.ReminderDue += OnReminderDue;
 
+        _fullscreenWatcher = new FullscreenWatcherService(_settings);
+        _fullscreenWatcher.FullscreenChanged += OnFullscreenChanged;
+
         _wander.AdditionalPause = () =>
             !_petWindow.IsVisible ||
             (_settingsWindow?.IsVisible ?? false) ||
@@ -108,6 +113,8 @@ public partial class App : Application
         {
             _petWindow.Show();
         }
+
+        _fullscreenWatcher?.Refresh();
 
         _tray = new TrayIconService(
             _settingsViewModel,
@@ -126,6 +133,28 @@ public partial class App : Application
     {
         LogService.Info($"触发提醒：{message}");
         _petViewModel?.NotifyReminder(message);
+    }
+
+    private void OnFullscreenChanged(bool fullscreen)
+    {
+        if (fullscreen)
+        {
+            if (_petWindow != null && _petWindow.IsVisible)
+            {
+                _hiddenByFullscreen = true;
+                _petWindow.Hide();
+                LogService.Info("检测到前台全屏应用，自动隐藏桌宠");
+            }
+            return;
+        }
+
+        if (_hiddenByFullscreen)
+        {
+            _hiddenByFullscreen = false;
+            EnsurePetVisibility();
+            _wander?.PauseFor(0.3);
+            LogService.Info("退出全屏应用，恢复显示桌宠");
+        }
     }
 
     private void RegisterGlobalExceptionHandlers()
@@ -194,6 +223,11 @@ public partial class App : Application
             return;
         }
 
+        if (_hiddenByFullscreen || (_fullscreenWatcher?.IsFullscreen ?? false))
+        {
+            return;
+        }
+
         if (_library.Pets.Count > 0)
         {
             if (!_petWindow.IsVisible)
@@ -235,6 +269,7 @@ public partial class App : Application
             return;
         }
 
+        _hiddenByFullscreen = false;
         if (_petWindow.IsVisible)
         {
             _petWindow.Hide();
@@ -280,6 +315,8 @@ public partial class App : Application
         _wander?.Stop();
         _reminder?.Dispose();
         _reminder = null;
+        _fullscreenWatcher?.Dispose();
+        _fullscreenWatcher = null;
         _petViewModel?.Detach();
         _tray?.Dispose();
         _tray = null;

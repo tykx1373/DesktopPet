@@ -22,6 +22,8 @@ public sealed class AppSettings
 
     public bool AutoDockEnabled { get; set; } = true;
 
+    public bool HideOnFullscreenEnabled { get; set; } = true;
+
     public double AutoDockDelaySeconds { get; set; } = 10;
 
     public bool BubbleEnabled { get; set; } = true;
