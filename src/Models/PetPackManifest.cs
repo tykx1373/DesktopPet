@@ -25,6 +25,9 @@ public sealed class PackPet
 
     public string Group { get; set; } = "素材包";
 
+    /// <summary>可选标签（例如「含音效」），在形象卡片与菜单中显示以区分同角色形象。</summary>
+    public string? Badge { get; set; }
+
     public string FramesDir { get; set; } = "";
 
     public string? LookDir { get; set; }

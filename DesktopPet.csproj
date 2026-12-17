@@ -12,12 +12,16 @@
     <RootNamespace>DesktopPet</RootNamespace>
     <ApplicationIcon>assets\app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.10.1</Version>
+    <Version>1.11.0</Version>
     <AssemblyTitle>桌面宠物</AssemblyTitle>
     <Product>桌面宠物</Product>
     <Company>DesktopPet</Company>
     <PlatformTarget>x64</PlatformTarget>
     <NoWarn>$(NoWarn);WFO0003</NoWarn>
+    <!-- 本网络环境无法访问 api.nuget.org 的漏洞数据源，国内镜像也不提供 VulnerabilityInfo 资源，
+         还原时审计必然报 NU1900；关闭还原期漏洞审计（不影响编译与运行）。
+         在可访问 nuget.org 的环境可删掉此行，改用 dotnet list package 的 vulnerable 选项做安全审计。 -->
+    <NuGetAudit>false</NuGetAudit>
   </PropertyGroup>
 
   <ItemGroup>

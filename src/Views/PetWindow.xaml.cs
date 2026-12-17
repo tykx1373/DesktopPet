@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Input;
@@ -6,6 +7,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using DesktopPet.Services;
 using DesktopPet.ViewModels;
+using DesktopPet.Views.Controls;
 using Forms = System.Windows.Forms;
 
 namespace DesktopPet.Views;
@@ -47,10 +49,14 @@ public partial class PetWindow : Window
     }
 
     private readonly DispatcherTimer _hitTimer;
+    private readonly ParticleSystem _particles = new();
+    private readonly Stopwatch _particleClock = Stopwatch.StartNew();
     private PetViewModel? _viewModel;
     private SettingsViewModel? _settingsViewModel;
     private WanderService? _wander;
     private IntPtr _hwnd;
+    private double _lastParticleTick;
+    private bool _particleLoopRunning;
     private bool _clickThrough;
     private bool _leftPressed;
     private bool _dragging;
@@ -63,12 +69,16 @@ public partial class PetWindow : Window
 
     public bool IsContextMenuOpen => PetMenuPopup.IsOpen;
 
+    /// <summary>点击右键菜单「番茄钟…」时调用（由 App 打开独立番茄钟窗口）。</summary>
+    public Action? PomodoroRequested { get; set; }
+
     public PetWindow()
     {
         InitializeComponent();
 
         SizeChanged += OnPetWindowSizeChanged;
         BubblePopup.PlacementTarget = PetImage;
+        ParticleLayer.Attach(_particles);
 
         _hitTimer = new DispatcherTimer
         {
@@ -87,7 +97,11 @@ public partial class PetWindow : Window
             _hwnd = new WindowInteropHelper(this).Handle;
             HideFromTaskSwitcher();
         };
-        Closed += (_, _) => _hitTimer.Stop();
+        Closed += (_, _) =>
+        {
+            _hitTimer.Stop();
+            StopParticles();
+        };
         KeyDown += OnWindowKeyDown;
     }
 
@@ -117,11 +131,22 @@ public partial class PetWindow : Window
         }
     }
 
-    public void Attach(PetViewModel viewModel, SettingsViewModel settingsViewModel, WanderService wander)
+    public void Attach(
+        PetViewModel viewModel,
+        SettingsViewModel settingsViewModel,
+        WanderService wander,
+        ParticleAssetService particleAssets)
     {
+        if (_viewModel != null)
+        {
+            _viewModel.ParticleRequested -= OnParticleRequested;
+        }
+
         _viewModel = viewModel;
         _settingsViewModel = settingsViewModel;
         _wander = wander;
+        _viewModel.ParticleRequested += OnParticleRequested;
+        ParticleLayer.AttachAssets(particleAssets);
 
         DataContext = _viewModel;
         PetMenuPopup.DataContext = _settingsViewModel;
@@ -129,6 +154,103 @@ public partial class PetWindow : Window
         _windowSizeApplied = _viewModel.WindowSize;
         PositionInitially(_windowSizeApplied);
         _positioned = true;
+    }
+
+    private void OnParticleRequested(ParticleKind kind)
+    {
+        PlayParticles(kind);
+    }
+
+    /// <summary>在桌宠附近播放一组粒子（窗口隐藏、总开关关闭或该场景关闭时不播放）。</summary>
+    public void PlayParticles(ParticleKind kind)
+    {
+        if (_viewModel == null || _settingsViewModel is { ParticlesEnabled: false })
+        {
+            return;
+        }
+
+        if (_settingsViewModel != null && !_settingsViewModel.IsParticleKindEnabled(kind))
+        {
+            return;
+        }
+
+        if (!IsVisible || ActualWidth <= 0 || ActualHeight <= 0)
+        {
+            return;
+        }
+
+        var cx = ActualWidth / 2.0;
+        var cy = ActualHeight / 2.0;
+        var originY = cy - _viewModel.DisplayHeight * 0.18;
+        var amount = _settingsViewModel?.ParticleAmount ?? 1.0;
+
+        _particles.Burst(kind, cx, originY, amount);
+        if (_particles.HasActive)
+        {
+            StartParticleLoop();
+        }
+    }
+
+    private void StartParticleLoop()
+    {
+        if (_particleLoopRunning)
+        {
+            return;
+        }
+
+        _particleLoopRunning = true;
+        _lastParticleTick = _particleClock.Elapsed.TotalSeconds;
+        CompositionTarget.Rendering += OnParticleRendering;
+    }
+
+    private void OnParticleRendering(object? sender, EventArgs e)
+    {
+        var now = _particleClock.Elapsed.TotalSeconds;
+        var dt = now - _lastParticleTick;
+        _lastParticleTick = now;
+        if (dt <= 0)
+        {
+            return;
+        }
+
+        if (dt > 0.05)
+        {
+            dt = 0.05;
+        }
+
+        if (!IsVisible)
+        {
+            // 窗口隐藏期间直接清空，避免重新显示时残留旧粒子
+            _particles.Clear();
+        }
+        else
+        {
+            _particles.Update(dt);
+        }
+
+        ParticleLayer.InvalidateVisual();
+        if (!_particles.HasActive)
+        {
+            StopParticleLoop();
+        }
+    }
+
+    private void StopParticleLoop()
+    {
+        if (!_particleLoopRunning)
+        {
+            return;
+        }
+
+        _particleLoopRunning = false;
+        CompositionTarget.Rendering -= OnParticleRendering;
+        ParticleLayer.InvalidateVisual();
+    }
+
+    private void StopParticles()
+    {
+        _particles.Clear();
+        StopParticleLoop();
     }
 
     private void PositionInitially(double size)
@@ -183,8 +305,17 @@ public partial class PetWindow : Window
         }
 
         _wander?.PauseFor(0.6);
+        UpdatePomodoroMenuStatus();
         PetMenuPopup.PlacementTarget = PetImage;
         PetMenuPopup.IsOpen = true;
+    }
+
+    private void UpdatePomodoroMenuStatus()
+    {
+        var pomodoro = _settingsViewModel?.Pomodoro;
+        PomodoroMenuStatus.Text = pomodoro == null || pomodoro.PhaseText == "未开始"
+            ? ""
+            : $"{pomodoro.PhaseText} {pomodoro.TimeText}";
     }
 
     private void OnPetMenuClosed(object? sender, EventArgs e)
@@ -229,9 +360,12 @@ public partial class PetWindow : Window
                 }
             }
 
-            if (imported)
+            if (imported && _settingsViewModel?.ImportSuccessBubbleEnabled != false)
             {
-                _viewModel?.ShowBubble("导入成功！", 2.6);
+                var text = string.IsNullOrWhiteSpace(_settingsViewModel?.ImportSuccessText)
+                    ? "导入成功！"
+                    : _settingsViewModel!.ImportSuccessText;
+                _viewModel?.ShowBubble(text, Math.Clamp(_settingsViewModel?.BubbleSeconds ?? 2.6, 1.0, 8.0));
             }
         }
         finally
@@ -244,6 +378,12 @@ public partial class PetWindow : Window
     {
         _viewModel?.StartRandomReaction();
         PetMenuPopup.IsOpen = false;
+    }
+
+    private void OnPomodoroMenuClick(object sender, RoutedEventArgs e)
+    {
+        PetMenuPopup.IsOpen = false;
+        PomodoroRequested?.Invoke();
     }
 
     private void OnHideMenuClick(object sender, RoutedEventArgs e)
@@ -328,6 +468,14 @@ public partial class PetWindow : Window
         e.Handled = true;
     }
 
+    /// <summary>松手结束拖动：停在原地并做落地回弹。</summary>
+    private void EndDrag()
+    {
+        _viewModel?.SetDragging(false);
+        _wander?.OnDragEnd();
+        _viewModel?.TriggerImpact();
+    }
+
     private void OnPetMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
         if (!_leftPressed && !_dragging)
@@ -346,8 +494,7 @@ public partial class PetWindow : Window
 
         if (wasDragging)
         {
-            _wander?.OnDragEnd();
-            _viewModel?.SetDragging(false);
+            EndDrag();
         }
         else
         {
@@ -380,8 +527,7 @@ public partial class PetWindow : Window
 
         if (wasDragging)
         {
-            _wander?.OnDragEnd();
-            _viewModel?.SetDragging(false);
+            EndDrag();
         }
     }
 

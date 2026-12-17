@@ -20,6 +20,7 @@ public partial class SettingsWindow : FluentWindow
 
         _pages["pet"] = new PetPage();
         _pages["appearance"] = new AppearancePage();
+        _pages["interaction"] = new InteractionPage();
         _pages["reminder"] = new ReminderPage();
         _pages["custom"] = new CustomPage();
         _pages["system"] = new SystemPage();
@@ -30,7 +31,7 @@ public partial class SettingsWindow : FluentWindow
 
         Loaded += (_, _) =>
         {
-            foreach (var menuItem in Nav.MenuItems)
+            foreach (var menuItem in AllNavItems())
             {
                 if (menuItem is NavigationViewItem item && (item.Tag as string) == startKey)
                 {
@@ -59,7 +60,7 @@ public partial class SettingsWindow : FluentWindow
             return;
         }
 
-        foreach (var menuItem in Nav.MenuItems)
+        foreach (var menuItem in AllNavItems())
         {
             if (menuItem is NavigationViewItem item)
             {
@@ -68,6 +69,19 @@ public partial class SettingsWindow : FluentWindow
         }
 
         PageHost.Content = page;
+    }
+
+    private IEnumerable<object> AllNavItems()
+    {
+        foreach (var item in Nav.MenuItems)
+        {
+            yield return item;
+        }
+
+        foreach (var item in Nav.FooterMenuItems)
+        {
+            yield return item;
+        }
     }
 
     private void OnWindowClosing(object? sender, CancelEventArgs e)

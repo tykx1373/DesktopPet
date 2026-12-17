@@ -17,6 +17,8 @@ public sealed class AppPaths
 
     public string CustomReactionsDirectory { get; }
 
+    public string CustomParticlesDirectory { get; }
+
     public string CacheDirectory { get; }
 
     public string BuiltinDirectory { get; }
@@ -31,6 +33,7 @@ public sealed class AppPaths
         CustomDirectory = Path.Combine(DataDirectory, "custom");
         CustomPetsDirectory = Path.Combine(CustomDirectory, "pets");
         CustomReactionsDirectory = Path.Combine(CustomDirectory, "reactions");
+        CustomParticlesDirectory = Path.Combine(CustomDirectory, "particles");
         CacheDirectory = Path.Combine(DataDirectory, "cache");
         BuiltinDirectory = Path.Combine(DataDirectory, "builtin");
     }

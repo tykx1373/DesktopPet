@@ -2,7 +2,7 @@ audio/naiwa_laugh.wav
 manifest.json
 pets/naiwa-arms/000.png
 pets/naiwa-hi/000.png
-pets/naiwa-orange/000.png
+pets/naiwa/000.png
 pets/naiwa-original/blink-high/000.png
 pets/naiwa-original/blink-high/001.png
 pets/naiwa-original/blink-high/002.png

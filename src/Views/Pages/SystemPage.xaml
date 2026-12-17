@@ -4,13 +4,9 @@
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="28,4,28,20">
-            <TextBlock Text="系统"
-                       FontSize="26"
-                       FontWeight="SemiBold"
-                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+            <TextBlock Text="系统" Style="{StaticResource PageTitleStyle}" />
             <TextBlock Text="开机启动、托盘常驻、配置文件与运行日志"
-                       Margin="0,4,0,0"
-                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                       Style="{StaticResource PageSubtitleStyle}" />
 
             <ui:Card Padding="18" Margin="0,18,0,0">
                 <Grid>

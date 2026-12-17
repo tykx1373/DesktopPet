@@ -11,6 +11,11 @@ public partial class PetOptionViewModel : ObservableObject
 
     public required string Group { get; init; }
 
+    /// <summary>区分标签（如「含音效」），为空时不显示。</summary>
+    public string? Badge { get; init; }
+
+    public bool HasBadge => !string.IsNullOrWhiteSpace(Badge);
+
     public required string Meta { get; init; }
 
     public required ImageSource Preview { get; init; }

@@ -81,10 +81,13 @@ public partial class PetViewModel : ObservableObject
         }
     }
 
-    /// <summary>按形象高度动态计算窗口边长，减少透明分层的无效合成面积。</summary>
-    public double WindowSize => DisplayHeight + 96.0;
+    /// <summary>按形象高度动态计算窗口边长，减少透明分层的无效合成面积；额外留白用于容纳粒子特效。</summary>
+    public double WindowSize => DisplayHeight + 128.0;
 
     public string CurrentPetId => _pet?.Id ?? "";
+
+    /// <summary>需要播放粒子特效时触发（只在开启粒子且桌宠可见时由窗口渲染）。</summary>
+    public event Action<ParticleKind>? ParticleRequested;
 
     /// <summary>空闲自动互动的额外条件（例如窗口可见、设置窗未打开）。</summary>
     public Func<bool>? AutoInteractGuard { get; set; }
@@ -132,8 +135,13 @@ public partial class PetViewModel : ObservableObject
         _bubbleRemaining = Math.Max(0.8, seconds);
     }
 
-    public void NotifyReminder(string message)
+    public void NotifyReminder(string message, ReminderStyle style, bool playSound)
     {
+        if (string.IsNullOrWhiteSpace(message))
+        {
+            return;
+        }
+
         if (VisibilityGuard?.Invoke() == false)
         {
             return;
@@ -149,10 +157,32 @@ public partial class PetViewModel : ObservableObject
             _wander.ResumeAfterRest();
         }
 
+        // 不同风格的提醒使用对应的程序动作与粒子
         var index = _random.Next(PlayfulReactions.Length);
+        ParticleKind particle;
+        switch (style)
+        {
+            case ReminderStyle.Water:
+                index = 2; // 弹性晃动
+                particle = ParticleKind.Droplet;
+                break;
+            case ReminderStyle.Stretch:
+                index = 1; // 拉伸
+                particle = ParticleKind.Note;
+                break;
+            case ReminderStyle.Cheer:
+                index = 0; // 压扁拉伸
+                particle = ParticleKind.Heart;
+                break;
+            default:
+                particle = ParticleKind.Sparkle;
+                break;
+        }
+
         _lastPlayfulIndex = index;
+        RequestParticles(particle);
         BeginReaction(PlayfulReactions[index]);
-        if (_settings.Current.SoundEnabled)
+        if (playSound && _settings.Current.SoundEnabled)
         {
             try
             {
@@ -186,9 +216,14 @@ public partial class PetViewModel : ObservableObject
         }
         else
         {
-            _dropElapsed = 0;
             _nextIdleReaction = _animTime + 20.0 + _random.NextDouble() * 20.0;
         }
+    }
+
+    /// <summary>松手落地时的形变反馈。</summary>
+    public void TriggerImpact()
+    {
+        _dropElapsed = 0;
     }
 
     public void CancelReaction()
@@ -220,9 +255,10 @@ public partial class PetViewModel : ObservableObject
         _nextIdleReaction = _animTime + 18.0 + _random.NextDouble() * 18.0;
 
         var bubbleLines = _settings.Current.BubbleLines;
-        if (_settings.Current.BubbleEnabled && bubbleLines is { Count: > 0 } && _random.NextDouble() < 0.35)
+        var bubbleChance = Math.Clamp(_settings.Current.BubbleChance, 0, 100) / 100.0;
+        if (_settings.Current.BubbleEnabled && bubbleLines is { Count: > 0 } && _random.NextDouble() < bubbleChance)
         {
-            ShowBubble(bubbleLines[_random.Next(bubbleLines.Count)], 2.6);
+            ShowBubble(bubbleLines[_random.Next(bubbleLines.Count)], Math.Clamp(_settings.Current.BubbleSeconds, 1.0, 8.0));
         }
 
         if (_resting)
@@ -233,6 +269,7 @@ public partial class PetViewModel : ObservableObject
             _reactionElapsed = 0;
             _sound.Stop();
             _wander.ResumeAfterRest();
+            RequestParticles(ParticleKind.Heart);
             if (pet.LookFrames is { Count: > 0 } lookFrames)
             {
                 var li = Math.Clamp((int)Math.Round(_lookValue * (lookFrames.Count - 1)), 0, lookFrames.Count - 1);
@@ -257,6 +294,7 @@ public partial class PetViewModel : ObservableObject
             }
 
             _lastPlayfulIndex = playfulIndex;
+            RequestParticles(ParticleKind.Heart);
             BeginReaction(PlayfulReactions[playfulIndex]);
             return;
         }
@@ -268,7 +306,18 @@ public partial class PetViewModel : ObservableObject
         }
 
         _lastReactionIndex = index;
+        RequestParticles(ParticleKind.Sparkle);
         BeginReaction(reactions[index]);
+    }
+
+    private void RequestParticles(ParticleKind kind)
+    {
+        if (!_settings.Current.ParticlesEnabled)
+        {
+            return;
+        }
+
+        ParticleRequested?.Invoke(kind);
     }
 
     private void TryAutoReaction()
@@ -389,7 +438,8 @@ public partial class PetViewModel : ObservableObject
 
     private PetDefinition? ResolvePet(string id)
     {
-        return _library.Pets.FirstOrDefault(p => p.Id == id) ?? _library.Pets.FirstOrDefault();
+        var normalized = PetIdMigration.Normalize(id);
+        return _library.Pets.FirstOrDefault(p => p.Id == normalized) ?? _library.Pets.FirstOrDefault();
     }
 
     private void OnSettingsChanged()
@@ -578,7 +628,7 @@ public partial class PetViewModel : ObservableObject
             && (AutoInteractGuard?.Invoke() ?? true))
         {
             _rotateElapsed += dt;
-            if (_rotateElapsed >= 20.0)
+            if (_rotateElapsed >= Math.Clamp(_settings.Current.AutoRotateSeconds, 5, 120))
             {
                 _rotateElapsed = 0;
                 NextPetRequested?.Invoke();

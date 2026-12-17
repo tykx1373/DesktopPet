@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text;
+using System.Text.Json;
 using System.Windows;
 using DesktopPet.Core;
 
@@ -15,7 +16,31 @@ public sealed class BuiltInAssetService
     public BuiltInAssetService(AppPaths paths)
     {
         _paths = paths;
-        _stamp = typeof(BuiltInAssetService).Assembly.GetName().Version?.ToString() ?? "1";
+        var appVersion = typeof(BuiltInAssetService).Assembly.GetName().Version?.ToString() ?? "1";
+        var manifestVersion = ReadManifestVersion();
+        _stamp = string.IsNullOrEmpty(manifestVersion) ? appVersion : $"{appVersion}|{manifestVersion}";
+    }
+
+    private static string ReadManifestVersion()
+    {
+        try
+        {
+            var text = ReadText("manifest.json");
+            if (!string.IsNullOrWhiteSpace(text))
+            {
+                using var doc = JsonDocument.Parse(text);
+                if (doc.RootElement.TryGetProperty("version", out var value))
+                {
+                    return value.GetString() ?? "";
+                }
+            }
+        }
+        catch
+        {
+            // 读取内置清单版本失败时仅使用程序版本作为戳记
+        }
+
+        return "";
     }
 
     public string DirectoryPath => _paths.BuiltinDirectory;
@@ -31,6 +56,19 @@ public sealed class BuiltInAssetService
                 && System.IO.Directory.Exists(target))
             {
                 return target;
+            }
+
+            // 内置素材更新后清掉旧释放目录，避免残留已合并 / 删除的资源
+            try
+            {
+                if (System.IO.Directory.Exists(target))
+                {
+                    System.IO.Directory.Delete(target, true);
+                }
+            }
+            catch
+            {
+                // 清理失败时直接覆盖写入
             }
 
             System.IO.Directory.CreateDirectory(target);

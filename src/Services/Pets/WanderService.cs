@@ -1,9 +1,6 @@
 using System.Diagnostics;
 using System.Windows;
-using System.Windows.Interop;
-using System.Windows.Media;
 using System.Windows.Threading;
-using Forms = System.Windows.Forms;
 
 namespace DesktopPet.Services;
 
@@ -201,7 +198,7 @@ public sealed class WanderService
 
         var w = _window.Width;
         var h = _window.Height;
-        var area = GetWorkAreaDip();
+        var area = ScreenGeometry.GetWorkAreaDip(_window);
         var left = area.Left;
         var top = area.Top;
         var right = area.Right;
@@ -224,7 +221,7 @@ public sealed class WanderService
     {
         var w = _window.Width;
         var h = _window.Height;
-        var area = GetWorkAreaDip();
+        var area = ScreenGeometry.GetWorkAreaDip(_window);
         var left = area.Left;
         var top = area.Top;
         var right = area.Right;
@@ -292,7 +289,7 @@ public sealed class WanderService
     {
         var w = _window.Width;
         var h = _window.Height;
-        var area = GetWorkAreaDip();
+        var area = ScreenGeometry.GetWorkAreaDip(_window);
         var petHalf = _settings.Current.DisplayHeight / 2.0;
         var tolerance = 48.0;
         var curCenterX = _window.Left + w / 2.0;
@@ -304,35 +301,4 @@ public sealed class WanderService
             || curCenterY >= area.Bottom - petHalf - DockMargin - tolerance;
     }
 
-    private Rect GetWorkAreaDip()
-    {
-        try
-        {
-            var hwnd = new WindowInteropHelper(_window).Handle;
-            if (hwnd != IntPtr.Zero)
-            {
-                var screen = Forms.Screen.FromHandle(hwnd);
-                var work = screen.WorkingArea;
-                var dpi = VisualTreeHelper.GetDpi(_window);
-                if (dpi.DpiScaleX > 0 && dpi.DpiScaleY > 0)
-                {
-                    return new Rect(
-                        work.Left / dpi.DpiScaleX,
-                        work.Top / dpi.DpiScaleY,
-                        work.Width / dpi.DpiScaleX,
-                        work.Height / dpi.DpiScaleY);
-                }
-            }
-        }
-        catch
-        {
-            // 获取显示器工作区失败时回退到虚拟屏幕
-        }
-
-        return new Rect(
-            SystemParameters.VirtualScreenLeft,
-            SystemParameters.VirtualScreenTop,
-            SystemParameters.VirtualScreenWidth,
-            SystemParameters.VirtualScreenHeight);
-    }
 }

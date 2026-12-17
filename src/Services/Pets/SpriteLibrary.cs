@@ -162,6 +162,7 @@ public sealed class SpriteLibrary
                     Id = petId,
                     Name = string.IsNullOrWhiteSpace(packPet.Name) ? petId : packPet.Name,
                     Group = string.IsNullOrWhiteSpace(packPet.Group) ? (isBuiltIn ? "内置" : "素材包") : packPet.Group,
+                    Badge = string.IsNullOrWhiteSpace(packPet.Badge) ? null : packPet.Badge.Trim(),
                     IdleFrames = frames,
                     Reactions = reactions,
                     LookFrames = lookFrames,

@@ -5,9 +5,9 @@
 ## 1. 程序内置内容
 
 - 程序界面、文字、通用爪印图标与默认交互效果均由本项目原创实现。
-- 程序内置 dot 画风「奶蛙」示例形象素材（位于 `assets/builtin/`，含 4 套形象、点击动作帧、眼神 / 眨眼帧、大笑序列与笑声），首次启动释放到 `%APPDATA%\DesktopPet\builtin`。
+- 程序内置 dot 画风「奶蛙」示例形象素材（位于 `assets/builtin/`，含合并后的「奶蛙」形象、带「含音效」标签的「奶蛙·原版」、点击动作帧、眼神 / 眨眼帧、大笑序列与笑声），首次启动释放到 `%APPDATA%\DesktopPet\builtin`。
 - 内置奶蛙素材来源：
-  - dot 画风奶蛙图片素材来自 [Naiwa Hub](https://naiwahub.com/zh/memes)，经裁剪、抠图、去背景与尺寸归一化处理。
+  - dot 画风奶蛙图片素材来自 [Naiwa Hub](https://naiwahub.com/zh/memes)，经裁剪、抠图、去背景与尺寸归一化处理；合并形象基础立绘采用 `dot-naiwa-0243`（悠闲站立），姿势动作包含抱臂、招手等，其余点击动作与表情取自奶蛙系列梗图。
   - 「奶蛙·原版」的眼神 / 眨眼帧、大笑序列帧与笑声来自 [yugh6/Naiwa](https://github.com/yugh6/Naiwa.git) 项目（PolyForm Noncommercial 1.0.0，<https://polyformproject.org/licenses/noncommercial/1.0.0/>）。
 - 内置素材仅限个人学习、研究、欣赏等非商业用途；版权归原作者及权利人所有，请勿用于商业用途、二次分发或公域传播。如权利人提出异议，我们将核实并移除相关内容。
 

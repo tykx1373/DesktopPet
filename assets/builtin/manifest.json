@@ -2,15 +2,15 @@
   "format": 1,
   "id": "builtin-naiwa",
   "name": "奶蛙（内置）",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "tykx1373",
-  "description": "内置 dot 画风奶蛙形象、点击动作、眨眼与大笑动画",
+  "description": "内置 dot 画风奶蛙形象、点击动作、眨眼与大笑动画；抱臂 / 招手等日常姿势合并为一个奶蛙形象，含笑声的原版单独保留并标注「含音效」",
   "pets": [
     {
-      "id": "naiwa-orange",
-      "name": "奶蛙·捧橘",
+      "id": "naiwa",
+      "name": "奶蛙",
       "group": "奶蛙",
-      "framesDir": "pets/naiwa-orange",
+      "framesDir": "pets/naiwa",
       "reactions": [
         {
           "id": "naiwa.shy",
@@ -62,142 +62,18 @@
           "framesDir": "reactions/naiwa/recline"
         },
         {
-          "id": "naiwa.hop",
-          "name": "蹦跳",
-          "effect": "HopBig",
-          "duration": 1.2
-        },
-        {
-          "id": "naiwa.wobble",
-          "name": "摇头晃脑",
-          "effect": "Wobble",
-          "duration": 1.3
-        }
-      ]
-    },
-    {
-      "id": "naiwa-arms",
-      "name": "奶蛙·抱臂",
-      "group": "奶蛙",
-      "framesDir": "pets/naiwa-arms",
-      "reactions": [
-        {
-          "id": "naiwa.shy",
-          "name": "害羞",
-          "effect": "Pop",
-          "duration": 1.5,
-          "framesDir": "reactions/naiwa/shy"
-        },
-        {
-          "id": "naiwa.thumbsup",
-          "name": "点赞",
-          "effect": "Pop",
-          "duration": 1.5,
-          "framesDir": "reactions/naiwa/thumbsup"
-        },
-        {
-          "id": "naiwa.bigsmile",
-          "name": "大头笑",
-          "effect": "Pop",
-          "duration": 1.5,
-          "framesDir": "reactions/naiwa/bigsmile"
-        },
-        {
-          "id": "naiwa.sit",
-          "name": "抱膝坐",
-          "effect": "Pop",
-          "duration": 1.5,
-          "framesDir": "reactions/naiwa/sit"
-        },
-        {
-          "id": "naiwa.heart",
-          "name": "比心",
-          "effect": "Pop",
-          "duration": 1.5,
-          "framesDir": "reactions/naiwa/heart"
-        },
-        {
-          "id": "naiwa.hips",
-          "name": "叉腰",
-          "effect": "Pop",
-          "duration": 1.5,
-          "framesDir": "reactions/naiwa/hips"
-        },
-        {
-          "id": "naiwa.recline",
-          "name": "扶额",
+          "id": "naiwa.pose-arms",
+          "name": "抱臂",
           "effect": "Pop",
           "duration": 1.8,
-          "framesDir": "reactions/naiwa/recline"
+          "framesDir": "pets/naiwa-arms"
         },
         {
-          "id": "naiwa.hop",
-          "name": "蹦跳",
-          "effect": "HopBig",
-          "duration": 1.2
-        },
-        {
-          "id": "naiwa.wobble",
-          "name": "摇头晃脑",
-          "effect": "Wobble",
-          "duration": 1.3
-        }
-      ]
-    },
-    {
-      "id": "naiwa-hi",
-      "name": "奶蛙·招手",
-      "group": "奶蛙",
-      "framesDir": "pets/naiwa-hi",
-      "reactions": [
-        {
-          "id": "naiwa.shy",
-          "name": "害羞",
-          "effect": "Pop",
-          "duration": 1.5,
-          "framesDir": "reactions/naiwa/shy"
-        },
-        {
-          "id": "naiwa.thumbsup",
-          "name": "点赞",
-          "effect": "Pop",
-          "duration": 1.5,
-          "framesDir": "reactions/naiwa/thumbsup"
-        },
-        {
-          "id": "naiwa.bigsmile",
-          "name": "大头笑",
-          "effect": "Pop",
-          "duration": 1.5,
-          "framesDir": "reactions/naiwa/bigsmile"
-        },
-        {
-          "id": "naiwa.sit",
-          "name": "抱膝坐",
-          "effect": "Pop",
-          "duration": 1.5,
-          "framesDir": "reactions/naiwa/sit"
-        },
-        {
-          "id": "naiwa.heart",
-          "name": "比心",
-          "effect": "Pop",
-          "duration": 1.5,
-          "framesDir": "reactions/naiwa/heart"
-        },
-        {
-          "id": "naiwa.hips",
-          "name": "叉腰",
-          "effect": "Pop",
-          "duration": 1.5,
-          "framesDir": "reactions/naiwa/hips"
-        },
-        {
-          "id": "naiwa.recline",
-          "name": "扶额",
+          "id": "naiwa.pose-hi",
+          "name": "招手",
           "effect": "Pop",
           "duration": 1.8,
-          "framesDir": "reactions/naiwa/recline"
+          "framesDir": "pets/naiwa-hi"
         },
         {
           "id": "naiwa.hop",
@@ -217,6 +93,7 @@
       "id": "naiwa-original",
       "name": "奶蛙·原版",
       "group": "奶蛙",
+      "badge": "含音效",
       "framesDir": "pets/naiwa-original/look",
       "lookDir": "pets/naiwa-original/look",
       "blinkLowDir": "pets/naiwa-original/blink-low",

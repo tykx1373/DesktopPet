@@ -9,7 +9,13 @@ public sealed class TrayIconService : IDisposable
 {
     private readonly Forms.NotifyIcon _notifyIcon;
     private readonly Forms.ContextMenuStrip _menu;
+    private readonly Forms.ToolStripMenuItem _headerItem;
     private readonly Forms.ToolStripMenuItem _petMenu;
+    private readonly Forms.ToolStripMenuItem _pomodoroItem;
+    private readonly Forms.ToolStripMenuItem _pomodoroStatusItem;
+    private readonly Forms.ToolStripMenuItem _pomodoroPrimaryItem;
+    private readonly Forms.ToolStripMenuItem _pomodoroSkipItem;
+    private readonly Forms.ToolStripMenuItem _pomodoroResetItem;
     private readonly Forms.ToolStripMenuItem _wanderItem;
     private readonly Forms.ToolStripMenuItem _autoStartItem;
     private readonly Font _menuFont;
@@ -21,7 +27,9 @@ public sealed class TrayIconService : IDisposable
         SettingsViewModel settingsViewModel,
         AutoStartService autoStart,
         Action togglePet,
+        Action interact,
         Action showSettings,
+        Action showPomodoro,
         Action exit)
     {
         _settingsViewModel = settingsViewModel;
@@ -32,11 +40,40 @@ public sealed class TrayIconService : IDisposable
         var renderer = new DarkMenuRenderer();
         _menu = new Forms.ContextMenuStrip();
 
+        _headerItem = CreateItem("桌面宠物");
+        _headerItem.Enabled = false;
+
         var showItem = CreateItem("显示 / 隐藏桌宠");
         showItem.Click += (_, _) => togglePet();
 
-        var settingsItem = CreateItem("打开设置");
+        var interactItem = CreateItem("互动一下");
+        interactItem.Click += (_, _) => interact();
+
+        var settingsItem = CreateItem("打开设置…");
+        settingsItem.ShortcutKeyDisplayString = "F1";
         settingsItem.Click += (_, _) => showSettings();
+
+        _pomodoroItem = CreateItem("番茄钟");
+        _pomodoroStatusItem = CreateItem("未开始");
+        _pomodoroStatusItem.Enabled = false;
+        _pomodoroPrimaryItem = CreateItem("开始专注");
+        _pomodoroPrimaryItem.Click += (_, _) => _settingsViewModel.Pomodoro.PrimaryCommand.Execute(null);
+        _pomodoroSkipItem = CreateItem("跳过");
+        _pomodoroSkipItem.Click += (_, _) => _settingsViewModel.Pomodoro.SkipCommand.Execute(null);
+        _pomodoroResetItem = CreateItem("重置");
+        _pomodoroResetItem.Click += (_, _) => _settingsViewModel.Pomodoro.ResetCommand.Execute(null);
+        var pomodoroOpenItem = CreateItem("打开番茄钟窗口…");
+        pomodoroOpenItem.Click += (_, _) => showPomodoro();
+        _pomodoroItem.DropDownItems.AddRange(new Forms.ToolStripItem[]
+        {
+            _pomodoroStatusItem,
+            new Forms.ToolStripSeparator(),
+            _pomodoroPrimaryItem,
+            _pomodoroSkipItem,
+            _pomodoroResetItem,
+            new Forms.ToolStripSeparator(),
+            pomodoroOpenItem,
+        });
 
         _petMenu = CreateItem("切换形象");
 
@@ -54,10 +91,15 @@ public sealed class TrayIconService : IDisposable
 
         _menu.Items.AddRange(new Forms.ToolStripItem[]
         {
+            _headerItem,
+            new Forms.ToolStripSeparator(),
             showItem,
+            interactItem,
             settingsItem,
             new Forms.ToolStripSeparator(),
+            _pomodoroItem,
             _petMenu,
+            new Forms.ToolStripSeparator(),
             _wanderItem,
             _autoStartItem,
             new Forms.ToolStripSeparator(),
@@ -68,6 +110,11 @@ public sealed class TrayIconService : IDisposable
         if (_petMenu.DropDown is { } petDropDown)
         {
             ConfigureMenu(petDropDown, renderer);
+        }
+
+        if (_pomodoroItem.DropDown is { } pomodoroDropDown)
+        {
+            ConfigureMenu(pomodoroDropDown, renderer);
         }
 
         _menu.Opening += (_, _) => SyncMenu();
@@ -122,10 +169,28 @@ public sealed class TrayIconService : IDisposable
     {
         _wanderItem.Checked = _settingsViewModel.WanderEnabled;
         _autoStartItem.Checked = _settingsViewModel.AutoStart;
+
+        var current = _settingsViewModel.Pets.FirstOrDefault(p => p.IsSelected);
+        var petName = current == null
+            ? ""
+            : current.HasBadge ? $"{current.Name}（{current.Badge}）" : current.Name;
+        _headerItem.Text = string.IsNullOrEmpty(petName) ? "桌面宠物" : $"桌面宠物 · {petName}";
+
+        var pomodoro = _settingsViewModel.Pomodoro;
+        var idle = pomodoro.PhaseText == "未开始";
+        _pomodoroStatusItem.Text = idle ? "未开始" : $"{pomodoro.PhaseText} · {pomodoro.TimeText}";
+        _pomodoroPrimaryItem.Text = idle ? "开始专注" : pomodoro.PrimaryButtonText;
+        _pomodoroSkipItem.Enabled = !idle;
+        _pomodoroResetItem.Enabled = !idle;
+        _pomodoroItem.Text = idle ? "番茄钟" : $"番茄钟 · {pomodoro.PhaseText}";
+
         RebuildPetMenu();
 
-        var current = _settingsViewModel.Pets.FirstOrDefault(p => p.IsSelected)?.Name;
-        _notifyIcon.Text = string.IsNullOrEmpty(current) ? "桌面宠物" : $"桌面宠物 · {current}";
+        _notifyIcon.Text = string.IsNullOrEmpty(petName)
+            ? "桌面宠物"
+            : idle
+                ? $"桌面宠物 · {petName}"
+                : $"桌面宠物 · {petName} · {pomodoro.PhaseText}";
     }
 
     private void RebuildPetMenu()
@@ -141,7 +206,7 @@ public sealed class TrayIconService : IDisposable
 
             lastGroup = option.Group;
             var id = option.Id;
-            var item = CreateItem(option.Name);
+            var item = CreateItem(option.HasBadge ? $"{option.Name}（{option.Badge}）" : option.Name);
             item.Checked = option.IsSelected;
             item.Click += (_, _) => _settingsViewModel.SelectPetCommand.Execute(id);
             _petMenu.DropDownItems.Add(item);

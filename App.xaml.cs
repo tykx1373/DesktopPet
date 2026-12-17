@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Threading;
 using DesktopPet.Core;
+using DesktopPet.Models;
 using DesktopPet.Services;
 using DesktopPet.ViewModels;
 using DesktopPet.Views;
@@ -19,11 +20,14 @@ public partial class App : Application
     private PetViewModel? _petViewModel;
     private SettingsViewModel? _settingsViewModel;
     private ReminderService? _reminder;
+    private PomodoroService? _pomodoro;
+    private ParticleAssetService? _particleAssets;
     private FullscreenWatcherService? _fullscreenWatcher;
     private bool _hiddenByFullscreen;
     private TrayIconService? _tray;
     private PetWindow? _petWindow;
     private SettingsWindow? _settingsWindow;
+    private PomodoroWindow? _pomodoroWindow;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -77,6 +81,8 @@ public partial class App : Application
         _wander = new WanderService(_petWindow, _settings);
         _sound = new SoundService(_settings);
         _petViewModel = new PetViewModel(_library, _settings, _wander, _sound);
+        _pomodoro = new PomodoroService(_settings);
+        _particleAssets = new ParticleAssetService(_settings);
         _settingsViewModel = new SettingsViewModel(
             _settings,
             _autoStart,
@@ -86,20 +92,27 @@ public partial class App : Application
             new UpdateService(),
             advancedPackBuilder,
             backupService,
+            _pomodoro,
+            _particleAssets,
             ShowSettingsWindow,
             ExitApplication,
-            EnsurePetVisibility);
+            EnsurePetVisibility,
+            OnPreviewReminder);
         _settingsWindow = new SettingsWindow(_settingsViewModel);
-        _petWindow.Attach(_petViewModel, _settingsViewModel, _wander);
+        _pomodoroWindow = new PomodoroWindow(_settingsViewModel.Pomodoro);
+        _petWindow.PomodoroRequested = ShowPomodoroWindow;
+        _petWindow.Attach(_petViewModel, _settingsViewModel, _wander, _particleAssets);
         _petViewModel.VisibilityGuard = () => _petWindow.IsVisible;
         _petViewModel.AutoInteractGuard = () =>
             _petWindow.IsVisible &&
             !(_settingsWindow?.IsVisible ?? false) &&
-            !_petWindow.IsContextMenuOpen;
+            !_petWindow.IsContextMenuOpen &&
+            !(_pomodoro?.IsQuietFocus ?? false);
         _petViewModel.NextPetRequested = RotateToNextPet;
 
         _reminder = new ReminderService(_settings);
         _reminder.ReminderDue += OnReminderDue;
+        _pomodoro.PhaseCompleted += OnPomodoroPhaseCompleted;
 
         _fullscreenWatcher = new FullscreenWatcherService(_settings);
         _fullscreenWatcher.FullscreenChanged += OnFullscreenChanged;
@@ -107,7 +120,8 @@ public partial class App : Application
         _wander.AdditionalPause = () =>
             !_petWindow.IsVisible ||
             (_settingsWindow?.IsVisible ?? false) ||
-            _petWindow.IsContextMenuOpen;
+            (_petWindow?.IsContextMenuOpen ?? false) ||
+            (_pomodoro?.IsQuietFocus ?? false);
 
         if (_library.Pets.Count > 0)
         {
@@ -120,19 +134,53 @@ public partial class App : Application
             _settingsViewModel,
             _autoStart,
             TogglePetVisibility,
+            InteractWithPet,
             ShowSettingsWindow,
+            ShowPomodoroWindow,
             ExitApplication);
 
         if (e.Args.Contains("--settings") || _library.Pets.Count == 0)
         {
             ShowSettingsWindow();
         }
+
+        if (e.Args.Contains("--pomodoro"))
+        {
+            ShowPomodoroWindow();
+        }
     }
 
-    private void OnReminderDue(string message)
+    private void OnReminderDue(ReminderDefinition reminder)
     {
-        LogService.Info($"触发提醒：{message}");
-        _petViewModel?.NotifyReminder(message);
+        LogService.Info($"触发提醒：{reminder.Name}（{reminder.Message}）");
+        _petViewModel?.NotifyReminder(reminder.Message, reminder.Style, reminder.Sound);
+    }
+
+    private void OnPreviewReminder(ReminderDefinition reminder)
+    {
+        LogService.Info($"测试提醒：{reminder.Name}（{reminder.Message}）");
+        _petViewModel?.NotifyReminder(reminder.Message, reminder.Style, reminder.Sound);
+    }
+
+    private void OnPomodoroPhaseCompleted(PomodoroPhase finished)
+    {
+        var pomodoro = _settings?.Current.Pomodoro;
+        if (finished == PomodoroPhase.Focus)
+        {
+            LogService.Info("番茄钟：专注结束，进入休息");
+            _petViewModel?.NotifyReminder(
+                pomodoro?.FocusDoneMessage ?? "专注完成，休息一下吧～",
+                ReminderStyle.Stretch,
+                pomodoro?.SoundEnabled ?? true);
+        }
+        else
+        {
+            LogService.Info("番茄钟：休息结束");
+            _petViewModel?.NotifyReminder(
+                pomodoro?.BreakDoneMessage ?? "休息结束，继续加油！",
+                ReminderStyle.General,
+                pomodoro?.SoundEnabled ?? true);
+        }
     }
 
     private void OnFullscreenChanged(bool fullscreen)
@@ -305,6 +353,47 @@ public partial class App : Application
         _settingsWindow.Focus();
     }
 
+    private void InteractWithPet()
+    {
+        if (_petWindow == null || _library == null || _library.Pets.Count == 0)
+        {
+            return;
+        }
+
+        _hiddenByFullscreen = false;
+        if (!_petWindow.IsVisible)
+        {
+            _petWindow.Show();
+            _petWindow.Topmost = true;
+        }
+
+        _petViewModel?.StartRandomReaction();
+    }
+
+    private void ShowPomodoroWindow()
+    {
+        if (_pomodoroWindow == null)
+        {
+            return;
+        }
+
+        if (!_pomodoroWindow.IsVisible)
+        {
+            _pomodoroWindow.Show();
+        }
+
+        if (_pomodoroWindow.WindowState == WindowState.Minimized)
+        {
+            _pomodoroWindow.WindowState = WindowState.Normal;
+        }
+
+        _pomodoroWindow.Activate();
+        // 被其他置顶窗口遮挡时，切换一次 Topmost 把番茄钟窗口提到最前
+        _pomodoroWindow.Topmost = true;
+        _pomodoroWindow.Topmost = false;
+        _pomodoroWindow.Focus();
+    }
+
     private void ExitApplication()
     {
         if (_settingsWindow != null)
@@ -312,9 +401,16 @@ public partial class App : Application
             _settingsWindow.AllowClose = true;
         }
 
+        if (_pomodoroWindow != null)
+        {
+            _pomodoroWindow.AllowClose = true;
+        }
+
         _wander?.Stop();
         _reminder?.Dispose();
         _reminder = null;
+        _pomodoro?.Dispose();
+        _pomodoro = null;
         _fullscreenWatcher?.Dispose();
         _fullscreenWatcher = null;
         _petViewModel?.Detach();
@@ -341,6 +437,8 @@ public partial class App : Application
         _tray?.Dispose();
         _tray = null;
         _wander?.Stop();
+        _pomodoro?.Dispose();
+        _pomodoro = null;
         _petViewModel?.Detach();
         _sound?.Dispose();
         _sound = null;

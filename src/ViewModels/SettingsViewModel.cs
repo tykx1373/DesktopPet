@@ -9,6 +9,10 @@ using DesktopPet.Services;
 
 namespace DesktopPet.ViewModels;
 
+public sealed record ReminderTypeOption(ReminderType Value, string Label);
+
+public sealed record ReminderStyleOption(ReminderStyle Value, string Label);
+
 public partial class SettingsViewModel : ObservableObject
 {
     private readonly SettingsService _settings;
@@ -20,9 +24,12 @@ public partial class SettingsViewModel : ObservableObject
     private readonly UpdateService _updates;
     private readonly AdvancedPackBuilder _advancedPackBuilder;
     private readonly BackupService _backupService;
+    private readonly PomodoroService _pomodoroService;
+    private readonly ParticleAssetService _particleAssets;
     private readonly Action _openSettings;
     private readonly Action _exit;
     private readonly Action? _onAssetsChanged;
+    private readonly Action<ReminderDefinition>? _previewReminder;
 
     [ObservableProperty]
     private bool _wanderEnabled;
@@ -41,6 +48,12 @@ public partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _soundEnabled;
+
+    [ObservableProperty]
+    private bool _particlesEnabled;
+
+    [ObservableProperty]
+    private double _particleAmount;
 
     [ObservableProperty]
     private bool _autoInteractEnabled;
@@ -64,16 +77,19 @@ public partial class SettingsViewModel : ObservableObject
     private string _bubbleLinesText = "";
 
     [ObservableProperty]
-    private bool _waterReminderEnabled;
+    private double _bubbleChance;
 
     [ObservableProperty]
-    private double _waterIntervalMinutes;
+    private double _bubbleSeconds;
 
     [ObservableProperty]
-    private bool _sitReminderEnabled;
+    private bool _importSuccessBubbleEnabled;
 
     [ObservableProperty]
-    private double _sitIntervalMinutes;
+    private string _importSuccessText = "";
+
+    [ObservableProperty]
+    private double _autoRotateSeconds;
 
     private string _selectedPetId;
 
@@ -112,7 +128,29 @@ public partial class SettingsViewModel : ObservableObject
 
     public ObservableCollection<PackOptionViewModel> Packs { get; } = [];
 
+    public ObservableCollection<ReminderOptionViewModel> Reminders { get; } = [];
+
+    public ObservableCollection<ParticleOptionViewModel> ParticleOptions { get; } = [];
+
+    public PomodoroViewModel Pomodoro { get; }
+
+    public IReadOnlyList<ReminderTypeOption> ReminderTypeOptions { get; } =
+    [
+        new(ReminderType.Interval, "间隔重复"),
+        new(ReminderType.Daily, "每日定时"),
+    ];
+
+    public IReadOnlyList<ReminderStyleOption> ReminderStyleOptions { get; } =
+    [
+        new(ReminderStyle.General, "通用 · 星星"),
+        new(ReminderStyle.Water, "喝水 · 水滴"),
+        new(ReminderStyle.Stretch, "久坐 · 音符"),
+        new(ReminderStyle.Cheer, "开心 · 爱心"),
+    ];
+
     public bool HasPets => _library.Pets.Count > 0;
+
+    public bool IsParticleKindEnabled(ParticleKind kind) => ParticleOptionViewModel.GetEnabled(_settings.Current, kind);
 
     public string CurrentPetName
     {
@@ -137,7 +175,7 @@ public partial class SettingsViewModel : ObservableObject
     private bool _isCheckingUpdates;
 
     public string VersionText =>
-        $"版本 {typeof(SettingsViewModel).Assembly.GetName().Version?.ToString(3) ?? "1.10.1"}";
+        $"版本 {typeof(SettingsViewModel).Assembly.GetName().Version?.ToString(3) ?? "1.11.0"}";
 
     public string SettingsPath => _settings.FilePath;
 
@@ -152,9 +190,12 @@ public partial class SettingsViewModel : ObservableObject
         UpdateService updates,
         AdvancedPackBuilder advancedPackBuilder,
         BackupService backupService,
+        PomodoroService pomodoroService,
+        ParticleAssetService particleAssets,
         Action openSettings,
         Action exit,
-        Action? onAssetsChanged = null)
+        Action? onAssetsChanged = null,
+        Action<ReminderDefinition>? previewReminder = null)
     {
         _settings = settings;
         _autoStartService = autoStart;
@@ -165,9 +206,12 @@ public partial class SettingsViewModel : ObservableObject
         _updates = updates;
         _advancedPackBuilder = advancedPackBuilder;
         _backupService = backupService;
+        _pomodoroService = pomodoroService;
+        _particleAssets = particleAssets;
         _openSettings = openSettings;
         _exit = exit;
         _onAssetsChanged = onAssetsChanged;
+        _previewReminder = previewReminder;
 
         _wanderEnabled = settings.Current.WanderEnabled;
         _wanderSpeed = settings.Current.WanderSpeed;
@@ -175,21 +219,47 @@ public partial class SettingsViewModel : ObservableObject
         _fps = settings.Current.Fps;
         _autoStart = autoStart.IsEnabled();
         _soundEnabled = settings.Current.SoundEnabled;
+        _particlesEnabled = settings.Current.ParticlesEnabled;
+        _particleAmount = settings.Current.ParticleAmount;
         _autoInteractEnabled = settings.Current.AutoInteractEnabled;
         _autoRotateEnabled = settings.Current.AutoRotateEnabled;
+        _autoRotateSeconds = settings.Current.AutoRotateSeconds;
         _autoDockEnabled = settings.Current.AutoDockEnabled;
         _hideOnFullscreenEnabled = settings.Current.HideOnFullscreenEnabled;
         _autoDockDelaySeconds = settings.Current.AutoDockDelaySeconds;
         _bubbleEnabled = settings.Current.BubbleEnabled;
         _bubbleLinesText = string.Join(Environment.NewLine, settings.Current.BubbleLines ?? []);
-        _waterReminderEnabled = settings.Current.WaterReminderEnabled;
-        _waterIntervalMinutes = settings.Current.WaterIntervalMinutes;
-        _sitReminderEnabled = settings.Current.SitReminderEnabled;
-        _sitIntervalMinutes = settings.Current.SitIntervalMinutes;
+        _bubbleChance = settings.Current.BubbleChance;
+        _bubbleSeconds = settings.Current.BubbleSeconds;
+        _importSuccessBubbleEnabled = settings.Current.ImportSuccessBubbleEnabled;
+        _importSuccessText = settings.Current.ImportSuccessText;
+        Pomodoro = new PomodoroViewModel(settings, pomodoroService);
+        BuildParticleOptions();
 
-        var current = _library.Pets.FirstOrDefault(p => p.Id == settings.Current.SelectedPetId) ?? _library.Pets.FirstOrDefault();
-        _selectedPetId = current?.Id ?? settings.Current.SelectedPetId;
+        foreach (var definition in settings.Current.Reminders)
+        {
+            Reminders.Add(new ReminderOptionViewModel(settings, definition));
+        }
+
+        var savedPetId = PetIdMigration.Normalize(settings.Current.SelectedPetId);
+        if (savedPetId != settings.Current.SelectedPetId)
+        {
+            settings.Current.SelectedPetId = savedPetId;
+            settings.ApplyChange();
+        }
+
+        var current = _library.Pets.FirstOrDefault(p => p.Id == savedPetId) ?? _library.Pets.FirstOrDefault();
+        _selectedPetId = current?.Id ?? savedPetId;
         RebuildCollections();
+    }
+
+    private void BuildParticleOptions()
+    {
+        ParticleOptions.Clear();
+        ParticleOptions.Add(new ParticleOptionViewModel(_settings, _particleAssets, ParticleKind.Heart, "点击爱心", "点击触发行变时头顶冒出"));
+        ParticleOptions.Add(new ParticleOptionViewModel(_settings, _particleAssets, ParticleKind.Sparkle, "星星火花", "随机动作时爆开"));
+        ParticleOptions.Add(new ParticleOptionViewModel(_settings, _particleAssets, ParticleKind.Droplet, "喝水水滴", "喝水风格提醒时洒出"));
+        ParticleOptions.Add(new ParticleOptionViewModel(_settings, _particleAssets, ParticleKind.Note, "久坐音符", "久坐 / 拉伸风格提醒时飘起"));
     }
 
     private void RebuildCollections()
@@ -211,6 +281,7 @@ public partial class SettingsViewModel : ObservableObject
                 Id = pet.Id,
                 Name = pet.Name,
                 Group = pet.Group,
+                Badge = pet.Badge,
                 Meta = pet.IdleFrames.Count > 1 ? $"{pet.IdleFrames.Count} 帧动画" : "静态形象",
                 Preview = pet.PreviewImage,
                 IsSelected = pet.Id == _selectedPetId,
@@ -319,6 +390,12 @@ public partial class SettingsViewModel : ObservableObject
         _settings.ApplyChange();
     }
 
+    partial void OnParticlesEnabledChanged(bool value)
+    {
+        _settings.Current.ParticlesEnabled = value;
+        _settings.ApplyChange();
+    }
+
     partial void OnAutoInteractEnabledChanged(bool value)
     {
         _settings.Current.AutoInteractEnabled = value;
@@ -365,28 +442,199 @@ public partial class SettingsViewModel : ObservableObject
         _settings.ApplyChange();
     }
 
-    partial void OnWaterReminderEnabledChanged(bool value)
+    partial void OnBubbleChanceChanged(double value)
     {
-        _settings.Current.WaterReminderEnabled = value;
+        var clamped = Math.Clamp(Math.Round(value), 0, 100);
+        if (Math.Abs(clamped - value) > 0.001)
+        {
+            _bubbleChance = clamped;
+            OnPropertyChanged(nameof(BubbleChance));
+        }
+
+        if (Math.Abs(_settings.Current.BubbleChance - clamped) <= 0.001)
+        {
+            return;
+        }
+
+        _settings.Current.BubbleChance = clamped;
         _settings.ApplyChange();
     }
 
-    partial void OnWaterIntervalMinutesChanged(double value)
+    partial void OnBubbleSecondsChanged(double value)
     {
-        _settings.Current.WaterIntervalMinutes = Math.Clamp(value, 5, 180);
+        var clamped = Math.Clamp(Math.Round(value, 1), 1.0, 8.0);
+        if (Math.Abs(clamped - value) > 0.001)
+        {
+            _bubbleSeconds = clamped;
+            OnPropertyChanged(nameof(BubbleSeconds));
+        }
+
+        if (Math.Abs(_settings.Current.BubbleSeconds - clamped) <= 0.001)
+        {
+            return;
+        }
+
+        _settings.Current.BubbleSeconds = clamped;
         _settings.ApplyChange();
     }
 
-    partial void OnSitReminderEnabledChanged(bool value)
+    partial void OnImportSuccessBubbleEnabledChanged(bool value)
     {
-        _settings.Current.SitReminderEnabled = value;
+        if (_settings.Current.ImportSuccessBubbleEnabled == value)
+        {
+            return;
+        }
+
+        _settings.Current.ImportSuccessBubbleEnabled = value;
         _settings.ApplyChange();
     }
 
-    partial void OnSitIntervalMinutesChanged(double value)
+    partial void OnImportSuccessTextChanged(string value)
     {
-        _settings.Current.SitIntervalMinutes = Math.Clamp(value, 10, 240);
+        value ??= "";
+        if (value.Length > 30)
+        {
+            value = value[..30];
+            _importSuccessText = value;
+            OnPropertyChanged(nameof(ImportSuccessText));
+        }
+
+        if (_settings.Current.ImportSuccessText == value)
+        {
+            return;
+        }
+
+        _settings.Current.ImportSuccessText = value;
         _settings.ApplyChange();
+    }
+
+    partial void OnAutoRotateSecondsChanged(double value)
+    {
+        var clamped = Math.Clamp(Math.Round(value), 5, 120);
+        if (Math.Abs(clamped - value) > 0.001)
+        {
+            _autoRotateSeconds = clamped;
+            OnPropertyChanged(nameof(AutoRotateSeconds));
+        }
+
+        if (Math.Abs(_settings.Current.AutoRotateSeconds - clamped) <= 0.001)
+        {
+            return;
+        }
+
+        _settings.Current.AutoRotateSeconds = clamped;
+        _settings.ApplyChange();
+    }
+
+    partial void OnParticleAmountChanged(double value)
+    {
+        var clamped = Math.Clamp(Math.Round(value, 1), 0.5, 2.0);
+        if (Math.Abs(clamped - value) > 0.001)
+        {
+            _particleAmount = clamped;
+            OnPropertyChanged(nameof(ParticleAmount));
+        }
+
+        if (Math.Abs(_settings.Current.ParticleAmount - clamped) <= 0.001)
+        {
+            return;
+        }
+
+        _settings.Current.ParticleAmount = clamped;
+        _settings.ApplyChange();
+    }
+
+    [RelayCommand]
+    private void AddReminder()
+    {
+        if (_settings.Current.Reminders.Count >= 20)
+        {
+            StatusMessage = "最多添加 20 条提醒";
+            return;
+        }
+
+        var definition = new ReminderDefinition
+        {
+            Name = "新提醒",
+            Enabled = false,
+            Type = ReminderType.Interval,
+            IntervalMinutes = 30,
+            TimeText = "09:00",
+            Message = "休息一下吧～",
+            Style = ReminderStyle.General,
+            Sound = true,
+        };
+        _settings.Current.Reminders.Add(definition);
+        var option = new ReminderOptionViewModel(_settings, definition) { IsExpanded = true };
+        Reminders.Add(option);
+        _settings.ApplyChange();
+        StatusMessage = "已添加提醒，打开开关并设置时间后生效";
+    }
+
+    [RelayCommand]
+    private void DeleteReminder(ReminderOptionViewModel? option)
+    {
+        if (option == null)
+        {
+            return;
+        }
+
+        _settings.Current.Reminders.Remove(option.Definition);
+        Reminders.Remove(option);
+        _settings.ApplyChange();
+        StatusMessage = $"已删除提醒：{option.Name}";
+    }
+
+    [RelayCommand]
+    private void TestReminder(ReminderOptionViewModel? option)
+    {
+        if (option == null)
+        {
+            return;
+        }
+
+        _previewReminder?.Invoke(option.Definition);
+        StatusMessage = $"已测试提醒：{option.Name}";
+    }
+
+    [RelayCommand]
+    private void ImportParticleImage(ParticleOptionViewModel? option)
+    {
+        if (option == null)
+        {
+            return;
+        }
+
+        var path = _dialogs.PickImageFile();
+        if (path == null)
+        {
+            return;
+        }
+
+        try
+        {
+            _particleAssets.ImportImage(option.Kind, path);
+            option.RefreshPreview();
+            StatusMessage = $"已导入自定义粒子：{option.Name}";
+            LogService.Info($"导入自定义粒子：{option.Kind}，文件={Path.GetFileName(path)}");
+        }
+        catch (Exception ex)
+        {
+            ShowError("导入粒子图片失败", ex);
+        }
+    }
+
+    [RelayCommand]
+    private void ResetParticleImage(ParticleOptionViewModel? option)
+    {
+        if (option == null)
+        {
+            return;
+        }
+
+        _particleAssets.ResetImage(option.Kind);
+        option.RefreshPreview();
+        StatusMessage = $"已恢复内置粒子：{option.Name}";
     }
 
     [RelayCommand]
@@ -836,18 +1084,35 @@ public partial class SettingsViewModel : ObservableObject
         DisplayHeight = s.DisplayHeight;
         Fps = s.Fps;
         SoundEnabled = s.SoundEnabled;
+        ParticlesEnabled = s.ParticlesEnabled;
+        ParticleAmount = s.ParticleAmount;
         AutoInteractEnabled = s.AutoInteractEnabled;
         AutoRotateEnabled = s.AutoRotateEnabled;
+        AutoRotateSeconds = s.AutoRotateSeconds;
         AutoDockEnabled = s.AutoDockEnabled;
         HideOnFullscreenEnabled = s.HideOnFullscreenEnabled;
         AutoDockDelaySeconds = s.AutoDockDelaySeconds;
         BubbleEnabled = s.BubbleEnabled;
         BubbleLinesText = string.Join(Environment.NewLine, s.BubbleLines ?? []);
-        WaterReminderEnabled = s.WaterReminderEnabled;
-        WaterIntervalMinutes = s.WaterIntervalMinutes;
-        SitReminderEnabled = s.SitReminderEnabled;
-        SitIntervalMinutes = s.SitIntervalMinutes;
+        BubbleChance = s.BubbleChance;
+        BubbleSeconds = s.BubbleSeconds;
+        ImportSuccessBubbleEnabled = s.ImportSuccessBubbleEnabled;
+        ImportSuccessText = s.ImportSuccessText;
         AutoStart = _autoStartService.IsEnabled();
+
+        Reminders.Clear();
+        foreach (var definition in s.Reminders)
+        {
+            Reminders.Add(new ReminderOptionViewModel(_settings, definition));
+        }
+
+        foreach (var option in ParticleOptions)
+        {
+            option.SyncFromSettings();
+        }
+
+        Pomodoro.SyncFromSettings();
+
         var current = _library.Pets.FirstOrDefault(p => p.Id == s.SelectedPetId) ?? _library.Pets.FirstOrDefault();
         _selectedPetId = current?.Id ?? s.SelectedPetId;
         s.SelectedPetId = _selectedPetId;

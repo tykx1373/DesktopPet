@@ -8,7 +8,11 @@ namespace DesktopPet.Services;
 
 public sealed class SettingsService
 {
-    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true,
+        PropertyNameCaseInsensitive = true,
+    };
 
     private readonly DispatcherTimer _saveTimer;
     private bool _dirty;
@@ -33,20 +37,54 @@ public sealed class SettingsService
 
     public void Load()
     {
+        var migrated = false;
         try
         {
             if (File.Exists(FilePath))
             {
                 var json = File.ReadAllText(FilePath);
                 Current = JsonSerializer.Deserialize<AppSettings>(json) ?? new AppSettings();
+                if (!HasJsonProperty(json, "Reminders"))
+                {
+                    migrated = MigrateLegacyReminders(json);
+                }
+                else if (Current.SchemaVersion < 2)
+                {
+                    UpgradeToSchema2();
+                    migrated = true;
+                }
+            }
+            else
+            {
+                Current = new AppSettings { SchemaVersion = 2 };
             }
         }
         catch
         {
-            Current = new AppSettings();
+            Current = new AppSettings { SchemaVersion = 2 };
         }
 
         Clamp();
+
+        if (migrated)
+        {
+            _dirty = true;
+            _saveTimer.Stop();
+            _saveTimer.Start();
+        }
+    }
+
+    /// <summary>v2：内置喝水 / 久坐提醒默认开启（仍可在提醒列表关闭）；后续新增字段沿用已有配置。</summary>
+    private void UpgradeToSchema2()
+    {
+        Current.SchemaVersion = 2;
+        foreach (var reminder in Current.Reminders)
+        {
+            if (reminder.Id is "builtin.water" or "builtin.sit")
+            {
+                reminder.Enabled = true;
+            }
+        }
     }
 
     public void ApplyChange()
@@ -96,11 +134,140 @@ public sealed class SettingsService
         Current.DisplayHeight = Math.Clamp(Current.DisplayHeight, 100, 400);
         Current.Fps = Math.Clamp(Current.Fps, 8, 30);
         Current.AutoDockDelaySeconds = Math.Clamp(Current.AutoDockDelaySeconds, 3, 120);
+        Current.AutoRotateSeconds = Math.Clamp(Current.AutoRotateSeconds, 5, 120);
+        Current.ParticleAmount = Math.Clamp(Current.ParticleAmount, 0.5, 2.0);
+        Current.BubbleChance = Math.Clamp(Current.BubbleChance, 0, 100);
+        Current.BubbleSeconds = Math.Clamp(Current.BubbleSeconds, 1.0, 8.0);
         Current.BubbleLines ??= [];
-        Current.WaterIntervalMinutes = Math.Clamp(Current.WaterIntervalMinutes, 5, 240);
-        Current.SitIntervalMinutes = Math.Clamp(Current.SitIntervalMinutes, 5, 240);
-        Current.SelectedPetId ??= "";
+        Current.ImportSuccessText ??= "";
+        if (Current.ImportSuccessText.Length > 30)
+        {
+            Current.ImportSuccessText = Current.ImportSuccessText[..30];
+        }
 
+        Current.SelectedPetId ??= "";
         Current.RemovedReactionIds ??= [];
+
+        Current.Pomodoro ??= new PomodoroSettings();
+        Current.Pomodoro.FocusMinutes = Math.Clamp(Current.Pomodoro.FocusMinutes, 5, 90);
+        Current.Pomodoro.BreakMinutes = Math.Clamp(Current.Pomodoro.BreakMinutes, 1, 30);
+        Current.Pomodoro.FocusDoneMessage ??= "";
+        Current.Pomodoro.BreakDoneMessage ??= "";
+        if (Current.Pomodoro.FocusDoneMessage.Length > 40)
+        {
+            Current.Pomodoro.FocusDoneMessage = Current.Pomodoro.FocusDoneMessage[..40];
+        }
+
+        if (Current.Pomodoro.BreakDoneMessage.Length > 40)
+        {
+            Current.Pomodoro.BreakDoneMessage = Current.Pomodoro.BreakDoneMessage[..40];
+        }
+
+        Current.Reminders ??= ReminderDefinition.CreateDefaults();
+        if (Current.Reminders.Count > 20)
+        {
+            Current.Reminders.RemoveRange(20, Current.Reminders.Count - 20);
+        }
+
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var reminder in Current.Reminders)
+        {
+            if (string.IsNullOrWhiteSpace(reminder.Id) || !ids.Add(reminder.Id))
+            {
+                reminder.Id = "reminder-" + Guid.NewGuid().ToString("N")[..8];
+                ids.Add(reminder.Id);
+            }
+
+            reminder.Name ??= "";
+            if (reminder.Name.Length > 20)
+            {
+                reminder.Name = reminder.Name[..20];
+            }
+
+            reminder.Message ??= "";
+            if (reminder.Message.Length > 80)
+            {
+                reminder.Message = reminder.Message[..80];
+            }
+
+            reminder.IntervalMinutes = Math.Clamp(
+                reminder.IntervalMinutes > 0 ? reminder.IntervalMinutes : 30,
+                1,
+                240);
+            reminder.TimeText = string.IsNullOrWhiteSpace(reminder.TimeText)
+                ? "09:00"
+                : reminder.TimeText.Trim();
+        }
+    }
+
+    private static bool HasJsonProperty(string json, string name)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                return false;
+            }
+
+            return doc.RootElement.TryGetProperty(name, out _);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>旧版只有喝水 / 久坐两项开关与间隔，迁移到新的提醒列表。</summary>
+    private bool MigrateLegacyReminders(string json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                return false;
+            }
+
+            var root = doc.RootElement;
+            var waterInterval = GetDouble(root, "WaterIntervalMinutes", 45);
+            var sitInterval = GetDouble(root, "SitIntervalMinutes", 60);
+
+            Current.Reminders = ReminderDefinition.CreateDefaults();
+            var water = Current.Reminders.FirstOrDefault(r => r.Id == "builtin.water");
+            if (water != null)
+            {
+                water.IntervalMinutes = Math.Clamp(waterInterval > 0 ? waterInterval : 45, 1, 240);
+            }
+
+            var sit = Current.Reminders.FirstOrDefault(r => r.Id == "builtin.sit");
+            if (sit != null)
+            {
+                sit.IntervalMinutes = Math.Clamp(sitInterval > 0 ? sitInterval : 60, 1, 240);
+            }
+
+            // 新版本内置健康提醒默认开启（旧版的喝水 / 久坐开关默认关闭且很少有人手动开过）
+            Current.SchemaVersion = 2;
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static double GetDouble(JsonElement root, string name, double fallback)
+    {
+        foreach (var property in root.EnumerateObject())
+        {
+            if (string.Equals(property.Name, name, StringComparison.OrdinalIgnoreCase) &&
+                property.Value.ValueKind == JsonValueKind.Number &&
+                property.Value.TryGetDouble(out var value))
+            {
+                return value;
+            }
+        }
+
+        return fallback;
     }
 }

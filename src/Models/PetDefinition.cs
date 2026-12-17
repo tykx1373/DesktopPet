@@ -10,6 +10,9 @@ public sealed class PetDefinition
 
     public required string Group { get; init; }
 
+    /// <summary>可选的区分标签（如「含音效」）。</summary>
+    public string? Badge { get; init; }
+
     public required IReadOnlyList<SpriteFrame> IdleFrames { get; init; }
 
     public required IReadOnlyList<ReactionDefinition> Reactions { get; init; }

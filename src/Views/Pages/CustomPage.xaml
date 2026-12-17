@@ -7,13 +7,9 @@
              Drop="OnFileDrop">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="28,4,28,20">
-            <TextBlock Text="自定义"
-                       FontSize="26"
-                       FontWeight="SemiBold"
-                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-            <TextBlock Text="导入图片或 GIF，添加自己的形象与点击动作"
-                       Margin="0,4,0,0"
-                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+            <TextBlock Text="素材" Style="{StaticResource PageTitleStyle}" />
+            <TextBlock Text="导入素材包、图片与 GIF，管理自己的形象和点击动作；也可把文件直接拖到本页或桌宠身上"
+                       Style="{StaticResource PageSubtitleStyle}" />
 
             <ui:Card Padding="18" Margin="0,16,0,0">
                 <StackPanel>
@@ -269,21 +265,6 @@
                     </TextBlock>
                 </StackPanel>
             </ui:Card>
-
-            <TextBlock Text="{Binding StatusMessage}"
-                       Margin="0,12,0,0"
-                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                       TextWrapping="Wrap">
-                <TextBlock.Style>
-                    <Style TargetType="TextBlock">
-                        <Style.Triggers>
-                            <Trigger Property="Text" Value="">
-                                <Setter Property="Visibility" Value="Collapsed" />
-                            </Trigger>
-                        </Style.Triggers>
-                    </Style>
-                </TextBlock.Style>
-            </TextBlock>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

@@ -2,30 +2,25 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+    </UserControl.Resources>
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="28,4,28,20">
-            <TextBlock Text="外观"
-                       FontSize="26"
-                       FontWeight="SemiBold"
-                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-            <TextBlock Text="调整桌宠的显示大小与动画帧率，改动即时生效"
-                       Margin="0,4,0,0"
-                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+            <TextBlock Text="外观" Style="{StaticResource PageTitleStyle}" />
+            <TextBlock Text="调整显示大小、动画帧率与粒子特效，改动即时生效并自动保存"
+                       Style="{StaticResource PageSubtitleStyle}" />
 
-            <ui:Card Padding="18" Margin="0,18,0,0">
+            <ui:Card Padding="18" Margin="0,16,0,0">
                 <StackPanel>
                     <Grid>
-                        <TextBlock Text="显示大小"
-                                   FontSize="15"
-                                   FontWeight="SemiBold"
-                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                        <TextBlock Text="显示大小" Style="{StaticResource CardTitleStyle}" />
                         <TextBlock Text="{Binding DisplayHeight, StringFormat={}{0:F0} px}"
                                    HorizontalAlignment="Right"
-                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                   Style="{StaticResource ValueTextStyle}" />
                     </Grid>
                     <TextBlock Text="桌宠在屏幕上的显示高度，范围 100–400 像素"
-                               Margin="0,4,0,0"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                               Style="{StaticResource HintTextStyle}" />
                     <Slider Margin="0,12,0,0"
                             Minimum="100"
                             Maximum="400"
@@ -35,10 +30,8 @@
                             Value="{Binding DisplayHeight, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                     <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
                         <TextBlock Text="快捷"
-                                   VerticalAlignment="Center"
-                                   FontSize="12"
-                                   Margin="0,0,10,0"
-                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                   Style="{StaticResource ValueTextStyle}"
+                                   Margin="0,0,10,0" />
                         <Button Style="{StaticResource ChipButtonStyle}"
                                 Command="{Binding SetDisplayHeightCommand}"
                                 CommandParameter="140">
@@ -61,17 +54,13 @@
             <ui:Card Padding="18" Margin="0,12,0,0">
                 <StackPanel>
                     <Grid>
-                        <TextBlock Text="动画帧率"
-                                   FontSize="15"
-                                   FontWeight="SemiBold"
-                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                        <TextBlock Text="动画帧率" Style="{StaticResource CardTitleStyle}" />
                         <TextBlock Text="{Binding Fps, StringFormat={}{0:F0} fps}"
                                    HorizontalAlignment="Right"
-                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                   Style="{StaticResource ValueTextStyle}" />
                     </Grid>
                     <TextBlock Text="待机与移动时的帧动画播放速度，范围 8–30 帧/秒"
-                               Margin="0,4,0,0"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                               Style="{StaticResource HintTextStyle}" />
                     <Slider Margin="0,12,0,0"
                             Minimum="8"
                             Maximum="30"
@@ -81,10 +70,8 @@
                             Value="{Binding Fps, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                     <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
                         <TextBlock Text="快捷"
-                                   VerticalAlignment="Center"
-                                   FontSize="12"
-                                   Margin="0,0,10,0"
-                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                   Style="{StaticResource ValueTextStyle}"
+                                   Margin="0,0,10,0" />
                         <Button Style="{StaticResource ChipButtonStyle}"
                                 Command="{Binding SetFpsCommand}"
                                 CommandParameter="12">
@@ -104,10 +91,113 @@
                 </StackPanel>
             </ui:Card>
 
-            <TextBlock Text="提示：外观调整会立即同步到桌面上的桌宠，并自动保存。"
-                       Margin="0,14,0,0"
-                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                       TextWrapping="Wrap" />
+            <ui:Card Padding="18" Margin="0,12,0,0">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="互动粒子特效" Style="{StaticResource CardTitleStyle}" />
+                            <TextBlock Text="点击、动作、提醒等场景冒出粒子；可整体关闭、按场景单独开关，并替换成自己的图片"
+                                       Style="{StaticResource HintTextStyle}" />
+                        </StackPanel>
+                        <ui:ToggleSwitch Grid.Column="1"
+                                         VerticalAlignment="Center"
+                                         IsChecked="{Binding ParticlesEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    </Grid>
+
+                    <StackPanel IsEnabled="{Binding ParticlesEnabled}" Margin="0,12,0,0">
+                        <Grid>
+                            <TextBlock Text="粒子数量"
+                                       FontSize="13"
+                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                            <TextBlock Text="{Binding ParticleAmount, StringFormat={}{0:F1}x}"
+                                       HorizontalAlignment="Right"
+                                       Style="{StaticResource ValueTextStyle}" />
+                        </Grid>
+                        <Slider Margin="0,6,0,0"
+                                Minimum="0.5"
+                                Maximum="2"
+                                SmallChange="0.1"
+                                LargeChange="0.5"
+                                IsMoveToPointEnabled="True"
+                                Value="{Binding ParticleAmount, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+
+                        <Border Height="1" Background="#22FFFFFF" Margin="0,14,0,4" />
+
+                        <ItemsControl ItemsSource="{Binding ParticleOptions}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="2" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="#0DFFFFFF"
+                                            BorderBrush="#1FFFFFFF"
+                                            BorderThickness="1"
+                                            CornerRadius="10"
+                                            Padding="10"
+                                            Margin="3">
+                                        <StackPanel>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Name}"
+                                                           FontSize="13"
+                                                           FontWeight="SemiBold"
+                                                           VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                                <ui:ToggleSwitch Grid.Column="1"
+                                                                 ToolTip="开启 / 关闭这一类粒子"
+                                                                 IsChecked="{Binding Enabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                            </Grid>
+                                            <TextBlock Text="{Binding Hint}"
+                                                       Margin="0,3,0,0"
+                                                       FontSize="11"
+                                                       TextWrapping="Wrap"
+                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                                <Border Width="26"
+                                                        Height="26"
+                                                        CornerRadius="6"
+                                                        Background="#14FFFFFF"
+                                                        Margin="0,0,6,0"
+                                                        Visibility="{Binding HasCustomImage, Converter={StaticResource BoolToVis}}"
+                                                        ToolTip="当前自定义图片">
+                                                    <Image Source="{Binding Preview}"
+                                                           Width="20"
+                                                           Height="20"
+                                                           RenderOptions.BitmapScalingMode="HighQuality" />
+                                                </Border>
+                                                <Button Content="自定义…"
+                                                        Height="28"
+                                                        Padding="8,0"
+                                                        FontSize="11"
+                                                        ToolTip="导入一张 PNG / JPG / BMP / GIF（取首帧）作为这类粒子的图片，纯色背景会自动抠除"
+                                                        Command="{Binding DataContext.ImportParticleImageCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}"
+                                                        Margin="0,0,4,0" />
+                                                <Button Content="恢复内置"
+                                                        Height="28"
+                                                        Padding="8,0"
+                                                        FontSize="11"
+                                                        Command="{Binding DataContext.ResetParticleImageCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}"
+                                                        Visibility="{Binding HasCustomImage, Converter={StaticResource BoolToVis}}" />
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </StackPanel>
+            </ui:Card>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

@@ -4,13 +4,8 @@
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="28,4,28,20">
-            <TextBlock Text="关于"
-                       FontSize="26"
-                       FontWeight="SemiBold"
-                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-            <TextBlock Text="版本信息与相关链接"
-                       Margin="0,4,0,0"
-                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+            <TextBlock Text="关于" Style="{StaticResource PageTitleStyle}" />
+            <TextBlock Text="版本信息与相关链接" Style="{StaticResource PageSubtitleStyle}" />
 
             <ui:Card Padding="20" Margin="0,16,0,0">
                 <StackPanel Orientation="Horizontal">
@@ -56,7 +51,7 @@
                     <TextBlock Margin="0,6,0,0"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                TextWrapping="Wrap"
-                               Text="通用 2D 桌面宠物：内置 dot 画风奶蛙形象与互动，开箱即用；单击互动、按住拖动、滚轮缩放、右键菜单、托盘常驻。更多角色素材可在「自定义」页导入素材包（.zip）或自定义图片 / GIF；导入素材的版权归各自权利人所有，仅供个人非商业使用。" />
+                               Text="通用 2D 桌面宠物：内置 dot 画风奶蛙形象与互动，开箱即用；单击互动、拖动移动、滚轮缩放、右键菜单、托盘常驻，支持自定义提醒、番茄钟与粒子特效。更多角色素材可在「素材」页导入素材包（.zip）或自定义图片 / GIF；导入素材的版权归各自权利人所有，仅供个人非商业使用。" />
                     <TextBlock Margin="0,6,0,0"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                TextWrapping="Wrap"
