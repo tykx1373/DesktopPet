@@ -27,27 +27,34 @@
 - 悬停在桌宠上滚动鼠标滚轮可调整大小（100–400，每次 10px）
 - 自由活动：自己在桌面上随机走动、停下休息（可开关、可调速度）；光标悬停在桌宠上会暂时停住，方便点击或拖动
 - 空闲自动互动：长时间没有操作时偶尔自己做一个小动作（可开关）
-- 待机自动贴边：一段时间没有互动后自动走到当前显示器最近的边缘并停留，沿边缘小范围活动，避免遮挡内容；等待时间可调（3–120 秒，默认 10 秒）
+- 待机自动归位：一段时间没有互动后自动回到停靠位置，**归位方式二选一**——「贴屏幕边缘」自动走到当前显示器最近的边缘并沿边小范围活动，或「自选停靠区」回到指定位置附近小范围活动（把桌宠拖到目标位置后在桌宠页点「以桌宠当前位置为停靠区」保存，可清除重设）；等待时间可调（3–120 秒，默认 10 秒）
 - 全屏应用时隐藏：前台其他应用全屏（游戏、视频、浏览器全屏等）时自动隐藏桌宠，退出全屏后立即恢复显示；普通最大化窗口不触发，手动隐藏时不会被自动显示
 - 左键互动增强：点击时可能触发压扁拉伸 / 拉伸 / 弹性晃动等形变互动，也有概率触发已有动作与更换图片；静态形象没有动作时也会有形变反馈
 - **互动粒子特效**：点击、随机动作、提醒等场景会冒出矢量粒子（爱心 / 星星 / 水滴 / 音符），支持总开关、按场景开关、数量倍率，并可为每一类导入自己的 PNG / JPG / BMP / GIF 图片替代内置形状
 - **气泡与文案自定义**：点击气泡台词可编辑，弹出概率、显示时长可调；拖拽导入成功提示可开关并自定义文案；气泡总开关
-- **自定义提醒列表**：可添加多条提醒（最多 20 条），支持间隔重复与每日定时，每条可单独设置开关、名称、气泡台词、风格（通用 / 喝水 / 久坐 / 开心，对应不同动作与粒子）、提示音与「测试」预览；默认内置并开启喝水提醒（45 分钟）与久坐提醒（60 分钟），可随时关闭或修改间隔
+- **自定义提醒列表**：可添加多条提醒（最多 20 条），支持间隔重复与每日定时，每条可单独设置开关、名称、气泡台词、风格（通用 / 喝水 / 久坐 / 开心，对应不同动作与粒子）、提示音与「测试」预览；默认内置并开启喝水提醒（45 分钟）与久坐提醒（60 分钟）；另提供「护眼 20-20-20」「肩颈拉伸」快捷预设（默认关闭，添加后可改）
+- **稍后提醒与免打扰**：提醒触发后，托盘菜单顶部会临时出现「稍后提醒」，点击后按设定延迟（5 / 10 / 15 分钟）再次提醒一次；可设置免打扰时段（支持跨夜，如 23:00–08:00）与「全局静音提醒」，时段内到点只记日志，不弹气泡、不响提示音、不做动作、不补发
+- **健康与专注统计**：本地 `stats.json` 记录每日专注轮数 / 分钟与喝水 / 起身 / 护眼 / 拉伸提醒完成次数，保留 30 天；番茄钟窗口显示今日专注、近 7 天合计、连续专注天数与近 7 天柱状图，提醒页显示今日健康次数，支持一键清空与「记录统计」开关；统计随备份导出 / 恢复
+- **隐藏时托盘通知**：手动隐藏桌宠时，提醒与番茄钟完成改用托盘气泡 + 提示音提醒，点击气泡可恢复桌宠或打开番茄钟窗口；全屏自动隐藏期间静默跳过不打扰；可在提醒页关闭「隐藏时托盘气泡通知」
+- **自定义提示音**：点击互动、定时提醒、番茄钟完成三个提示音位均可独立开关、调整音量（0–100%），支持导入 WAV / MP3、试听与恢复内置提示音；动作自带 WAV 音效仍优先播放（文件存 `custom\sounds\`，随备份迁移）
 - **番茄钟**：独立小窗口（不在设置窗口内），从托盘右键菜单或桌宠右键菜单点击「番茄钟…」打开；专注 / 休息倒计时，支持暂停、继续、跳过、重置；专注与休息时长可调，专注结束自动进入休息并提醒，休息结束提示后回到待机；完成台词可改、提示音可开关；开启「专注时保持安静」后专注期间暂停漫游与空闲自动互动（仍可点击互动）
 - 自动轮播形象：开启后每隔设定时间（5–120 秒，默认 20 秒）自动切换到下一个可用形象（拖动、悬停或互动时暂停，默认关闭）
-- 深色 Fluent 设置窗口（800×640）：左侧导航（桌宠 / 外观 / 互动 / 提醒 / 素材 / 系统，关于固定在底部）
-  - 桌宠页：按「形象 / 行为 / 自动表现 / 场景」分组——当前形象卡片（支持标签）、自由活动与漫游速度、待机自动贴边与等待时间、自动轮播与间隔、空闲自动互动、互动音效、全屏应用时隐藏
-  - 外观页：显示大小与帧率滑块 + 快捷预设；互动粒子特效总开关、数量倍率，四类粒子以两列卡片呈现（预览、独立开关、自定义图片导入与恢复内置）
-  - 互动页：点击气泡（开关、台词、概率、时长）、拖拽导入成功提示（开关与文案）
-  - 提醒页：可折叠的定时提醒列表（增删改、开关、测试；默认开启喝水 / 久坐健康提醒）
-  - 素材页（原「自定义」）：导入 / 删除素材包；导入单个 PNG / JPG / BMP / GIF 作为自定义形象或点击动作；**高级导入向导**（帧文件夹 / 图片 / GIF、眨眼帧、长序列动作、WAV 音效、保持最后一帧，自动生成素材包并可导出 zip）；支持拖拽 `.zip` 或图片 / GIF 导入；管理并删除任意动作（素材包动作可通过「恢复默认动作」找回）；每个素材包、形象和动作都支持「打开文件夹」定位资源；导入同 ID 素材包会提示版本检查
-  - 系统页：开机自启、托盘说明、配置文件路径与「打开配置文件夹」、备份与迁移（导出 / 恢复设置与素材，含自定义粒子图片）、运行日志路径与「打开日志文件夹」
+- 深色 Fluent 设置窗口（800×640）：左侧导航（桌宠 / 外观 / 互动 / 提醒 / 素材 / 系统，关于固定在底部）；页面切换即时显示、无过渡动画；外观 → 显示提供「GPU 加速」开关（默认开启，关闭后强制 WPF 软件渲染，即时生效）；启动日志记录渲染模式与硬件 Tier（默认硬件合成，无可用 GPU 时提示软件回退）
+  - 统一界面结构：每页 2–3 个区块，一张卡承载一组同类设置行（细分隔线），控件与卡片间距统一
+  - 桌宠页：按「形象 / 行为与归位 / 自动表现与场景」分组——当前形象卡片（支持标签）；行为与归位卡片合并自由活动与漫游速度、待机自动归位（贴屏幕边缘 / 自选停靠区二选一，可保存当前位置或清除）与等待时间、记住上次位置与重置；自动表现与场景卡片合并空闲自动互动、自动轮播与间隔、贴边动作、轻量跟视、全屏应用时隐藏
+  - 外观页：按「显示 / 粒子特效」分组——显示大小与动画播放速度合并为一张卡并附慢速 / 标准 / 快速档位（这里的帧/秒表示逐帧动画播放速率，不影响 WPF 界面渲染刷新），底部「GPU 加速」开关可允许或关闭硬件加速；粒子特效卡含总开关、数量倍率与 2×2 粒子类型格（预览、独立开关、自定义图片导入与恢复内置）
+  - 互动页：按「气泡 / 提示音效 / 导入反馈」分组——点击气泡合并为一张卡（开关、台词、概率、时长）；提示音效卡标题右侧为「互动音效」总开关，三个音效位（点击 / 提醒 / 番茄钟）紧凑排列（开关、状态、音量、试听、WAV / MP3 导入与恢复默认）；拖拽导入成功提示与文案
+  - 提醒页：顺序为「定时提醒 → 免打扰与通知 → 今日健康」——可折叠提醒列表与护眼 / 肩颈拉伸快捷预设；免打扰时段、稍后提醒延迟、全局静音、隐藏时托盘气泡通知四行一卡；今日健康次数、记录统计开关与清空统计
+  - 素材页（原「自定义」）：顶部一行搜索框 + 清空 + 检查素材；「素材包 / 自定义形象 / 当前形象动作」三张卡；导入素材包或高级导入向导；导入单个 PNG / JPG / BMP / GIF 或「批量导入图片 / GIF…」多选一次导入多个；自定义形象与自定义动作可导出为 .zip 素材包；搜索过滤与分组折叠；检查素材扫描缺帧 / 缺音效 / 损坏目录与缓存并可清理；支持拖拽多个 `.zip` 或图片 / GIF 批量导入；每个素材包、形象和动作都支持「打开文件夹」定位资源
+  - 系统页：按「启动与托盘 / 全局快捷键 / 数据与维护」分组——开机自启与托盘说明；5 个快捷键动作（录制框、开关、清除）；配置与日志路径、打开文件夹与备份导出 / 恢复
   - 关于页：版本信息、「检查更新」「查看更新日志」、简短简介与项目链接（GitHub 仓库 / 使用说明 / 提建议 / 反馈问题）
+- **锁定与快捷控制**：托盘菜单可勾选「锁定桌宠（鼠标穿透）」，锁定后鼠标操作直接穿过桌宠、右键菜单失效，只能从托盘菜单或全局快捷键解除（不持久化，重启自动解除）；可记住上次窗口位置并在下次启动恢复（若记录的屏幕已断开则回到右下角）；5 个全局快捷键（显示 / 隐藏、切换形象、番茄钟开始 / 暂停、提醒静音、锁定 / 解锁）可录制并单独开关
+- **轻量跟视与贴边动作**：光标靠近桌宠时身体朝光标方向轻微倾斜（≤4°，不依赖额外素材，可开关）；素材包可通过 `"edgeReaction"` 指定贴边动作（内置奶蛙为抱膝坐），桌宠贴边停留时播放，可开关
 - 番茄钟独立小窗口（不在设置内）：从托盘或桌宠右键菜单「番茄钟…」打开，包含倒计时、开始 / 暂停 / 跳过 / 重置、专注与休息时长、完成台词、提示音与专注安静开关
 - 拖拽导入：把 `.zip` 素材包或图片 / GIF 直接拖到「素材」页或桌宠身上即可导入
 - 右键桌宠弹出深色快捷菜单：切换形象缩略图（带标签）、互动一下、番茄钟…（运行时显示阶段与剩余时间）、隐藏桌宠、快捷开关（自由活动 / 开机自启）、打开设置…（F1）、退出（危险色）；隐藏后可通过托盘右键菜单「显示 / 隐藏桌宠」再次显示
 - 设置入口：右键桌宠 → 打开设置、托盘菜单、设置页（F1 仅在桌宠窗口聚焦时生效）；单击与连点只触发互动反应
-- 系统托盘常驻：双击托盘图标打开设置；右键菜单（顶部状态栏、显示 / 隐藏桌宠、互动一下、打开设置…、番茄钟子菜单、切换形象子菜单、自由活动、开机自启、退出）；桌宠右键菜单也提供「隐藏桌宠」
+- 系统托盘常驻：双击托盘图标打开设置；右键菜单（顶部状态栏、稍后提醒、显示 / 隐藏桌宠、互动一下、打开设置…、番茄钟子菜单、切换形象子菜单、自由活动、静音提醒、开机自启、锁定桌宠（鼠标穿透）、退出）；桌宠右键菜单也提供「隐藏桌宠」
 - 单实例运行：重复启动不会多开，而是唤醒已有实例并打开设置窗口
 - 不出现在 Win+Tab 任务视图与 Alt+Tab 切换列表中
 - 开机自启：写入 / 移除当前用户 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 启动项
@@ -85,6 +92,7 @@
       "name": "我的形象",
       "group": "自定义",
       "framesDir": "pets/my-pet",
+      "edgeReaction": "my-pet.sit",
       "lookDir": null,
       "blinkLowDir": null,
       "blinkHighDir": null,
@@ -101,6 +109,7 @@
 - 帧文件统一命名为 `000.png`、`001.png`…（3 位数字递增，PNG 透明底），`framesDir` / `lookDir` / `blinkLowDir` / `blinkHighDir` / `sequenceDir` 为相对压缩包根目录的路径。
 - `effect` 可选：`Pop`、`Hop`、`HopBig`、`Wobble`、`None`。
 - 长序列 / 动图可用 `"sequenceDir"` + `"sequenceFrames"` + `"sequenceFps"` 按需懒加载；`"sound"` 指向包内 `.wav` 文件（可选）；`"holdLastFrame": true` 表示序列结束后保持最后一帧。
+- `"edgeReaction"`（可选）：该形象贴近屏幕边缘停留时播放的点击动作 ID；`"badge"`（可选）：展示在形象卡片与切换菜单中的标签文字。
 - 素材包会解压到 `%APPDATA%\DesktopPet\packs\<id>`；导入时会校验路径安全、格式与大小（≤600 MB）。
 
 ## 项目结构
@@ -123,15 +132,15 @@
 │   └── DesktopPet.iss             # Inno Setup 安装脚本
 ├── src/
 │   ├── Core/
-│   │   └── AppPaths.cs             # 运行数据目录集中定义（配置、素材包、自定义素材、粒子图片、内置资源、缓存）
-│   ├── Models/                     # AppSettings、PomodoroSettings、ReminderDefinition、PetDefinition、SpriteFrame、ReactionDefinition、PetPackManifest 等
+│   │   └── AppPaths.cs             # 运行数据目录集中定义（配置、统计、素材包、自定义素材、粒子图片、提示音、内置资源、缓存）
+│   ├── Models/                     # AppSettings、SoundSettings、HotkeySettings、StatsModels、PomodoroSettings、ReminderDefinition、PetDefinition、SpriteFrame、ReactionDefinition、PetPackManifest 等
 │   ├── Services/
-│   │   ├── System/                 # SettingsService、AutoStartService、SingleInstanceService、ShellService、FileDialogService、UpdateService、LogService、BackupService、FullscreenWatcherService
-│   │   ├── Assets/                 # PackService（zip 导入）、CustomAssetService（图片 / GIF 导入）、ParticleAssetService（自定义粒子图片）
-│   │   ├── Pets/                   # SpriteLibrary、BuiltInAssetService、PetLibraryManager、WanderService、SoundService、ScreenGeometry、ReminderService、PomodoroService（番茄钟）
+│   │   ├── System/                 # SettingsService、AutoStartService、SingleInstanceService、ShellService、FileDialogService、UpdateService、LogService、BackupService、FullscreenWatcherService、HotkeyService
+│   │   ├── Assets/                 # PackService（zip 导入）、CustomAssetService（图片 / GIF 导入）、ParticleAssetService（自定义粒子图片）、SoundAssetService（自定义提示音）、AssetExportService（导出素材包）、AssetCheckService（检查与清理）
+│   │   ├── Pets/                   # SpriteLibrary、BuiltInAssetService、PetLibraryManager、WanderService、SoundService、ScreenGeometry、ReminderService、PomodoroService（番茄钟）、StatsService（统计）
 │   │   └── UI/                     # TrayIconService、DarkMenuRenderer、ParticleSystem（粒子运动）
-│   ├── ViewModels/                 # SettingsViewModel、PetViewModel、ReminderOptionViewModel、PomodoroViewModel、ParticleOptionViewModel、PetOptionViewModel、ReactionOptionViewModel、PackOptionViewModel
-│   └── Views/                      # PetWindow、SettingsWindow、PomodoroWindow、Pages/*、Controls/ParticleLayer（粒子矢量绘制）
+│   ├── ViewModels/                 # SettingsViewModel、PetViewModel、ReminderOptionViewModel、PomodoroViewModel、ParticleOptionViewModel、SoundSlotViewModel、HotkeyOptionViewModel、PetOptionViewModel、ReactionOptionViewModel、PackOptionViewModel、AssetGroupViewModels
+│   └── Views/                      # PetWindow、SettingsWindow、PomodoroWindow、AdvancedImportWindow、Pages/*、Controls/ParticleLayer（粒子矢量绘制）
 ├── THIRD_PARTY_NOTICES.md          # 第三方素材与许可说明
 ├── LICENSE                         # GPL-3.0（仅覆盖程序代码）
 └── README.md
@@ -144,16 +153,18 @@
 ```
 %APPDATA%\DesktopPet\
 ├── settings.json                   # 程序设置
+├── stats.json                      # 专注与健康提醒统计（保留最近 30 天）
 ├── packs\<素材包id>\               # 导入的素材包（manifest.json + 素材目录）
 ├── custom\pets\<id>\               # 单独导入的自定义形象
 ├── custom\reactions\<id>\          # 单独导入的自定义动作
 ├── custom\particles\<kind>.png     # 用户导入的自定义粒子图片（heart / sparkle / droplet / note）
+├── custom\sounds\<slot>.wav|mp3    # 自定义提示音（click / reminder / pomodoro）
 ├── builtin\                        # 内置形象资源（首次启动自动释放）
 ├── logs\                           # 运行日志（按天、2 MB 滚动、保留 14 天）
 └── cache\                          # 缓存文件
 ```
 
-界面「自定义」页中，每个素材包、自定义形象和点击动作都提供「打开文件夹」按钮，点击即可在资源管理器中定位到对应资源目录（程序效果类动作会定位到当前形象所在目录）。
+界面「素材」页中，每个素材包、自定义形象和点击动作都提供「打开文件夹」按钮，点击即可在资源管理器中定位到对应资源目录（程序效果类动作会定位到当前形象所在目录）。
 
 ## 使用
 
@@ -163,10 +174,14 @@
 - **右键 → 互动一下**：快捷触发一次随机反应
 - **自动轮播**：设置 → 桌宠 → 「自动轮播形象」，开启后按设定间隔（5–120 秒）切换形象
 - **提醒**：设置 → 提醒 → 添加/编辑提醒（间隔或每日定时、台词、风格、提示音、测试）；默认已开启喝水提醒（45 分钟）与久坐提醒（60 分钟）
-- **番茄钟**：托盘右键菜单或桌宠右键菜单 → 「番茄钟…」打开独立窗口，可开始专注、暂停、跳过与重置
-- **旧配置迁移**：从旧版本升级时，原来的喝水 / 久坐间隔自动迁移并开启默认健康提醒（可在提醒列表关闭）；更早的配置与备份恢复均自动兼容
+- **番茄钟**：托盘右键菜单或桌宠右键菜单 → 「番茄钟…」打开独立窗口，可开始专注、暂停、跳过与重置；窗口底部显示今日专注与近 7 天统计
+- **稍后提醒与免打扰**：设置 → 提醒 → 免打扰时段 / 稍后提醒延迟 / 全局静音提醒；提醒弹出后可从托盘菜单顶部点击「稍后提醒」
+- **自定义提示音**：设置 → 互动 → 提示音效，可试听、导入 WAV / MP3、调整音量与开关；动作自带 WAV 仍优先
+- **全局快捷键与锁定**：设置 → 系统 → 全局快捷键，点击输入框后按下组合键录制并打开开关；托盘菜单勾选「锁定桌宠（鼠标穿透）」，锁定后从托盘或快捷键解除
+- **素材管理**：设置 → 素材 → 搜索框按名称 / 分组 / ID 过滤，分组标题可折叠；自定义形象 / 动作可「导出」为 .zip；「导入形象」旁可「批量导入图片 / GIF…」多选一次导入多个；「检查素材…」扫描缺帧、缺音效、损坏目录与缓存并可一键清理
+- **隐藏时提醒**：手动隐藏桌宠后，提醒与番茄钟完成通过托盘气泡 + 提示音提醒，点击气泡可恢复桌宠或打开番茄钟；全屏自动隐藏期间不打扰
+- **旧配置迁移**：从旧版本升级时，原来的喝水 / 久坐间隔与开关自动迁移为提醒列表并默认开启，新增统计 / 音效 / 快捷键等设置自动补齐默认值（Schema v3）
 - **粒子自定义**：设置 → 外观 → 互动粒子特效，可分别开关各类粒子、调整数量，并为任意一类导入自己的图片（PNG / JPG / BMP / GIF 首帧，纯色背景自动抠除）
-- **旧配置迁移**：从旧版本升级时，原来的喝水 / 久坐提醒开关与间隔会自动迁移为提醒列表中的两条提醒
 - **打开设置**：右键桌宠 → 「打开设置」，或使用托盘菜单
 - **托盘**：程序常驻系统托盘，关闭设置窗口只会隐藏，不会退出
 - **检查更新 / 更新日志**：设置 → 关于 → 「检查更新」「查看更新日志」
@@ -203,6 +218,17 @@ dotnet restore DesktopPet.csproj --source https://repo.huaweicloud.com/repositor
 
 ## 发布与打包
 
+> 打包前先清理旧版本产物，`dist` 只保留当前版本的便携包与安装包（示例素材包 `DesktopPet-PetPack-1.2.0.zip` 除外）；`dist/publish` 仅作临时目录，上传发布后删除。
+
+```powershell
+# 清理 dist 旧版本产品
+Remove-Item dist\DesktopPet-Portable-*.zip, dist\DesktopPet-Setup-*.exe -Force -ErrorAction SilentlyContinue
+Remove-Item dist\publish -Recurse -Force -ErrorAction SilentlyContinue
+# 清理 bin 残留（如改名前的旧 exe / 旧 win-x64 目录）并确认只剩当前 exe
+Remove-Item bin\Release\net10.0-windows\win-x64 -Recurse -Force -ErrorAction SilentlyContinue
+Get-ChildItem bin\Release\net10.0-windows -Filter *.exe
+```
+
 发布自包含单文件 exe（程序包含内置 dot 画风奶蛙素材）：
 
 ```powershell
@@ -213,14 +239,14 @@ dotnet publish DesktopPet.csproj -c Release -r win-x64 --self-contained true `
   -o dist/publish
 ```
 
-- 便携版：`dist/publish/DesktopPet.exe` 压缩为 `dist/DesktopPet-Portable-1.11.0-win-x64.zip`
+- 便携版：`dist/publish/DesktopPet.exe` 压缩为 `dist/DesktopPet-Portable-1.12.0-win-x64.zip`
 - 安装包（需安装 Inno Setup 6）：
 
 ```powershell
 & "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" installer\DesktopPet.iss
 ```
 
-生成 `dist/DesktopPet-Setup-1.11.0.exe`：为所有用户安装到 `C:\Program Files\DesktopPet`，创建开始菜单快捷方式，可选桌面快捷方式与开机自启，带卸载项。
+生成 `dist/DesktopPet-Setup-1.12.0.exe`：为所有用户安装到 `C:\Program Files\DesktopPet`，创建开始菜单快捷方式，可选桌面快捷方式与开机自启，带卸载项。
 
 - 素材包（另行分发，**不在本仓库内**）：`dist/DesktopPet-PetPack-1.2.0.zip`（仅包含额外形象素材，不含已内置的奶蛙）。
 

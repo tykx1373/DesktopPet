@@ -53,15 +53,20 @@ public sealed class SettingsService
                     UpgradeToSchema2();
                     migrated = true;
                 }
+                else if (Current.SchemaVersion < 3)
+                {
+                    UpgradeToSchema3();
+                    migrated = true;
+                }
             }
             else
             {
-                Current = new AppSettings { SchemaVersion = 2 };
+                Current = new AppSettings { SchemaVersion = 3 };
             }
         }
         catch
         {
-            Current = new AppSettings { SchemaVersion = 2 };
+            Current = new AppSettings { SchemaVersion = 3 };
         }
 
         Clamp();
@@ -85,6 +90,14 @@ public sealed class SettingsService
                 reminder.Enabled = true;
             }
         }
+
+        UpgradeToSchema3();
+    }
+
+    /// <summary>v3：新增统计、音效、快捷键、位置记忆等设置，旧配置沿用默认值。</summary>
+    private void UpgradeToSchema3()
+    {
+        Current.SchemaVersion = 3;
     }
 
     public void ApplyChange()
@@ -197,7 +210,76 @@ public sealed class SettingsService
             reminder.TimeText = string.IsNullOrWhiteSpace(reminder.TimeText)
                 ? "09:00"
                 : reminder.TimeText.Trim();
+
+            // 旧配置中内置提醒没有分类字段，按 ID 补全；自定义清空由数据版本决定
+            if (reminder.Id == "builtin.water")
+            {
+                reminder.Category = ReminderCategory.Water;
+            }
+            else if (reminder.Id == "builtin.sit")
+            {
+                reminder.Category = ReminderCategory.Sit;
+            }
+            else if (reminder.Id == "preset.eye")
+            {
+                reminder.Category = ReminderCategory.Eye;
+            }
+            else if (reminder.Id == "preset.stretch")
+            {
+                reminder.Category = ReminderCategory.Stretch;
+            }
         }
+
+        Current.SnoozeMinutes = Math.Clamp(Math.Round(Current.SnoozeMinutes <= 0 ? 5 : Current.SnoozeMinutes), 1, 30);
+        if (Current.DockAreaX is double dockX && (double.IsNaN(dockX) || double.IsInfinity(dockX)))
+        {
+            Current.DockAreaX = null;
+        }
+
+        if (Current.DockAreaY is double dockY && (double.IsNaN(dockY) || double.IsInfinity(dockY)))
+        {
+            Current.DockAreaY = null;
+        }
+
+        Current.QuietStart = NormalizeTimeText(Current.QuietStart, "23:00");
+        Current.QuietEnd = NormalizeTimeText(Current.QuietEnd, "08:00");
+
+        Current.Sounds ??= new SoundSettings();
+        ClampSoundSlot(Current.Sounds.Click ??= new SoundSlotSettings { Enabled = false });
+        ClampSoundSlot(Current.Sounds.Reminder ??= new SoundSlotSettings());
+        ClampSoundSlot(Current.Sounds.Pomodoro ??= new SoundSlotSettings());
+
+        Current.Hotkeys ??= new HotkeySettings();
+        ClampHotkey(Current.Hotkeys.TogglePet ??= new HotkeyBinding { Gesture = "Ctrl+Alt+P" });
+        ClampHotkey(Current.Hotkeys.NextPet ??= new HotkeyBinding { Gesture = "Ctrl+Alt+N" });
+        ClampHotkey(Current.Hotkeys.PomodoroToggle ??= new HotkeyBinding { Gesture = "Ctrl+Alt+Space" });
+        ClampHotkey(Current.Hotkeys.MuteReminders ??= new HotkeyBinding { Gesture = "Ctrl+Alt+M" });
+        ClampHotkey(Current.Hotkeys.ToggleLock ??= new HotkeyBinding { Gesture = "Ctrl+Alt+L" });
+    }
+
+    private static void ClampSoundSlot(SoundSlotSettings slot)
+    {
+        slot.Volume = Math.Clamp(slot.Volume, 0, 100);
+    }
+
+    private static void ClampHotkey(HotkeyBinding binding)
+    {
+        binding.Gesture ??= "";
+        if (binding.Gesture.Length > 40)
+        {
+            binding.Gesture = binding.Gesture[..40];
+        }
+    }
+
+    private static string NormalizeTimeText(string? text, string fallback)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return fallback;
+        }
+
+        var trimmed = text.Trim();
+        return trimmed.Length > 5 ? trimmed[..5] : trimmed;
     }
 
     private static bool HasJsonProperty(string json, string name)
@@ -247,7 +329,7 @@ public sealed class SettingsService
             }
 
             // 新版本内置健康提醒默认开启（旧版的喝水 / 久坐开关默认关闭且很少有人手动开过）
-            Current.SchemaVersion = 2;
+            Current.SchemaVersion = 3;
             return true;
         }
         catch

@@ -9,6 +9,8 @@ public sealed class AppPaths
 
     public string SettingsFile { get; }
 
+    public string StatsFile { get; }
+
     public string PacksDirectory { get; }
 
     public string CustomDirectory { get; }
@@ -18,6 +20,8 @@ public sealed class AppPaths
     public string CustomReactionsDirectory { get; }
 
     public string CustomParticlesDirectory { get; }
+
+    public string CustomSoundsDirectory { get; }
 
     public string CacheDirectory { get; }
 
@@ -29,11 +33,13 @@ public sealed class AppPaths
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             "DesktopPet");
         SettingsFile = Path.Combine(DataDirectory, "settings.json");
+        StatsFile = Path.Combine(DataDirectory, "stats.json");
         PacksDirectory = Path.Combine(DataDirectory, "packs");
         CustomDirectory = Path.Combine(DataDirectory, "custom");
         CustomPetsDirectory = Path.Combine(CustomDirectory, "pets");
         CustomReactionsDirectory = Path.Combine(CustomDirectory, "reactions");
         CustomParticlesDirectory = Path.Combine(CustomDirectory, "particles");
+        CustomSoundsDirectory = Path.Combine(CustomDirectory, "sounds");
         CacheDirectory = Path.Combine(DataDirectory, "cache");
         BuiltinDirectory = Path.Combine(DataDirectory, "builtin");
     }

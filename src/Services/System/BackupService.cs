@@ -39,6 +39,11 @@ public sealed class BackupService
                 File.Copy(_paths.SettingsFile, Path.Combine(tempDir, "settings.json"), overwrite: true);
             }
 
+            if (File.Exists(_paths.StatsFile))
+            {
+                File.Copy(_paths.StatsFile, Path.Combine(tempDir, "stats.json"), overwrite: true);
+            }
+
             if (Directory.Exists(_paths.PacksDirectory))
             {
                 CopyDirectory(_paths.PacksDirectory, Path.Combine(tempDir, "packs"));
@@ -127,19 +132,29 @@ public sealed class BackupService
             }
 
             var hasSettings = File.Exists(Path.Combine(tempDir, "settings.json"));
+            var hasStats = File.Exists(Path.Combine(tempDir, "stats.json"));
             var packsDir = Path.Combine(tempDir, "packs");
             var customDir = Path.Combine(tempDir, "custom");
-            if (!hasSettings && !Directory.Exists(packsDir) && !Directory.Exists(customDir))
+            if (!hasSettings && !hasStats && !Directory.Exists(packsDir) && !Directory.Exists(customDir))
             {
                 throw new InvalidOperationException("不是有效的桌面宠物备份文件");
             }
 
             var packFiles = 0;
             var customFiles = 0;
-            if (hasSettings)
+            if (hasSettings || hasStats)
             {
                 Directory.CreateDirectory(_paths.DataDirectory);
+            }
+
+            if (hasSettings)
+            {
                 File.Copy(Path.Combine(tempDir, "settings.json"), _paths.SettingsFile, overwrite: true);
+            }
+
+            if (hasStats)
+            {
+                File.Copy(Path.Combine(tempDir, "stats.json"), _paths.StatsFile, overwrite: true);
             }
 
             if (Directory.Exists(packsDir))

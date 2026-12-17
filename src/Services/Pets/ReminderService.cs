@@ -4,7 +4,9 @@ using DesktopPet.Models;
 
 namespace DesktopPet.Services;
 
-/// <summary>按设置中的提醒列表调度：支持间隔重复与每日定时，基于真实时钟以正确处理休眠唤醒。</summary>
+public readonly record struct ReminderTriggerInfo(bool IsSnooze, bool Suppressed);
+
+/// <summary>按设置中的提醒列表调度：支持间隔重复与每日定时，基于真实时钟以正确处理休眠唤醒；支持稍后提醒与免打扰时段。</summary>
 public sealed class ReminderService : IDisposable
 {
     private sealed class Schedule
@@ -16,8 +18,11 @@ public sealed class ReminderService : IDisposable
     private readonly SettingsService _settings;
     private readonly DispatcherTimer _timer;
     private readonly Dictionary<string, Schedule> _schedules = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, DateTime> _snoozes = new(StringComparer.Ordinal);
+    private ReminderDefinition? _lastFired;
+    private DateTime _lastFiredAt;
 
-    public event Action<ReminderDefinition>? ReminderDue;
+    public event Action<ReminderDefinition, ReminderTriggerInfo>? ReminderDue;
 
     public ReminderService(SettingsService settings)
     {
@@ -28,6 +33,79 @@ public sealed class ReminderService : IDisposable
         };
         _timer.Tick += OnTimerTick;
         _timer.Start();
+    }
+
+    public bool CanSnooze
+    {
+        get
+        {
+            if (_lastFired == null || _settings.Current.RemindersMuted)
+            {
+                return false;
+            }
+
+            if (DateTime.Now - _lastFiredAt > TimeSpan.FromMinutes(10))
+            {
+                return false;
+            }
+
+            var reminder = _lastFired;
+            return reminder.Enabled && _settings.Current.Reminders.Any(r => ReferenceEquals(r, reminder));
+        }
+    }
+
+    public string SnoozeMenuText
+    {
+        get
+        {
+            var name = _lastFired?.Name ?? "提醒";
+            var minutes = Math.Clamp(Math.Round(_settings.Current.SnoozeMinutes <= 0 ? 5 : _settings.Current.SnoozeMinutes), 1, 30);
+            return $"稍后提醒：{name}（{minutes:F0} 分钟）";
+        }
+    }
+
+    /// <summary>为刚触发过的提醒安排一次延迟提醒；返回是否成功安排。</summary>
+    public bool SnoozeLast()
+    {
+        if (!CanSnooze || _lastFired == null)
+        {
+            return false;
+        }
+
+        var minutes = Math.Clamp(Math.Round(_settings.Current.SnoozeMinutes <= 0 ? 5 : _settings.Current.SnoozeMinutes), 1, 30);
+        _snoozes[_lastFired.Id] = DateTime.Now.AddMinutes(minutes);
+        _lastFired = null;
+        return true;
+    }
+
+    public bool IsSuppressedNow()
+    {
+        if (_settings.Current.RemindersMuted)
+        {
+            return true;
+        }
+
+        return _settings.Current.QuietHoursEnabled && IsInQuietHours(DateTime.Now);
+    }
+
+    public bool IsInQuietHours(DateTime now)
+    {
+        if (!_settings.Current.QuietHoursEnabled)
+        {
+            return false;
+        }
+
+        var start = ParseTime(_settings.Current.QuietStart, new TimeOnly(23, 0));
+        var end = ParseTime(_settings.Current.QuietEnd, new TimeOnly(8, 0));
+        if (start == end)
+        {
+            return false;
+        }
+
+        var current = TimeOnly.FromDateTime(now);
+        return start < end
+            ? current >= start && current < end
+            : current >= start || current < end;
     }
 
     private void OnTimerTick(object? sender, EventArgs e) => Check();
@@ -43,11 +121,17 @@ public sealed class ReminderService : IDisposable
             _schedules.Remove(id);
         }
 
+        foreach (var id in _snoozes.Keys.Where(id => reminders.All(r => r.Id != id || !r.Enabled)).ToList())
+        {
+            _snoozes.Remove(id);
+        }
+
         foreach (var reminder in reminders)
         {
             if (!reminder.Enabled)
             {
                 _schedules.Remove(reminder.Id);
+                _snoozes.Remove(reminder.Id);
                 continue;
             }
 
@@ -69,10 +153,39 @@ public sealed class ReminderService : IDisposable
 
             // 先安排下一次再触发，避免回调期间修改设置造成重复触发
             schedule.NextDue = reminder.Type == ReminderType.Daily
-                ? ComputeNextDaily(now, ParseTime(reminder.TimeText))
+                ? ComputeNextDaily(now, ParseTime(reminder.TimeText, new TimeOnly(9, 0)))
                 : now.AddMinutes(Math.Clamp(reminder.IntervalMinutes, 1, 240));
-            ReminderDue?.Invoke(reminder);
+            Fire(reminder, isSnooze: false, now);
         }
+
+        foreach (var (id, due) in _snoozes.ToList())
+        {
+            if (now < due)
+            {
+                continue;
+            }
+
+            _snoozes.Remove(id);
+            var reminder = reminders.FirstOrDefault(r => r.Id == id && r.Enabled);
+            if (reminder == null)
+            {
+                continue;
+            }
+
+            Fire(reminder, isSnooze: true, now);
+        }
+    }
+
+    private void Fire(ReminderDefinition reminder, bool isSnooze, DateTime now)
+    {
+        var suppressed = IsSuppressedNow();
+        if (!suppressed)
+        {
+            _lastFired = reminder;
+            _lastFiredAt = now;
+        }
+
+        ReminderDue?.Invoke(reminder, new ReminderTriggerInfo(isSnooze, suppressed));
     }
 
     private static string BuildSignature(ReminderDefinition reminder)
@@ -86,7 +199,7 @@ public sealed class ReminderService : IDisposable
     {
         if (reminder.Type == ReminderType.Daily)
         {
-            return ComputeNextDaily(now, ParseTime(reminder.TimeText));
+            return ComputeNextDaily(now, ParseTime(reminder.TimeText, new TimeOnly(9, 0)));
         }
 
         return now.AddMinutes(Math.Clamp(reminder.IntervalMinutes, 1, 240));
@@ -98,7 +211,7 @@ public sealed class ReminderService : IDisposable
         return today > now ? today : today.AddDays(1);
     }
 
-    private static TimeOnly ParseTime(string? text)
+    private static TimeOnly ParseTime(string? text, TimeOnly fallback)
     {
         if (!string.IsNullOrWhiteSpace(text) &&
             TimeOnly.TryParse(text.Trim(), CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed))
@@ -106,7 +219,7 @@ public sealed class ReminderService : IDisposable
             return parsed;
         }
 
-        return new TimeOnly(9, 0);
+        return fallback;
     }
 
     public void Dispose()

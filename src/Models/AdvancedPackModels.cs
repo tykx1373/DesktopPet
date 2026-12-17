@@ -34,6 +34,9 @@ public sealed class AdvancedReactionRequest
     public string? SoundPath { get; set; }
 
     public bool HoldLastFrame { get; set; }
+
+    /// <summary>是否把该动作设为贴边停留时播放的动作。</summary>
+    public bool IsEdgeAction { get; set; }
 }
 
 public sealed record AdvancedPackResult(

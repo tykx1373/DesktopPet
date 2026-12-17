@@ -2,13 +2,17 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+    </UserControl.Resources>
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="28,4,28,20">
             <TextBlock Text="互动" Style="{StaticResource PageTitleStyle}" />
-            <TextBlock Text="点击桌宠时的气泡台词、出现概率与显示时长；提醒触发的气泡也会沿用这里的时长"
+            <TextBlock Text="点击桌宠时的气泡、提示音效与导入反馈"
                        Style="{StaticResource PageSubtitleStyle}" />
 
-            <ui:Card Padding="18" Margin="0,16,0,0">
+            <TextBlock Text="气泡" Style="{StaticResource SectionLabelStyle}" />
+            <ui:Card Style="{StaticResource SectionCardStyle}">
                 <StackPanel>
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -17,35 +21,35 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel>
                             <TextBlock Text="点击气泡" Style="{StaticResource CardTitleStyle}" />
-                            <TextBlock Text="点击桌宠时有概率弹出一句短台词；提醒触发时也会通过气泡显示提示"
-                                       Style="{StaticResource HintTextStyle}" />
+                            <TextBlock Text="点击桌宠时有概率弹出一句短台词；提醒触发时也会沿用这里的显示时长" Style="{StaticResource HintTextStyle}" />
                         </StackPanel>
                         <ui:ToggleSwitch Grid.Column="1"
                                          VerticalAlignment="Center"
+                                         Margin="12,0,0,0"
                                          IsChecked="{Binding BubbleEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                     </Grid>
 
                     <TextBlock Text="气泡台词（每行一条）"
-                               Margin="0,14,0,6"
-                               FontSize="13"
+                               Margin="0,12,0,4"
+                               FontSize="12"
                                Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                     <TextBox Text="{Binding BubbleLinesText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                             Height="120"
+                             Height="110"
                              AcceptsReturn="True"
                              TextWrapping="Wrap"
                              VerticalScrollBarVisibility="Auto"
                              VerticalContentAlignment="Top"
                              Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
 
-                    <Grid Margin="0,12,0,0">
-                        <TextBlock Text="点击时弹出概率"
-                                   FontSize="13"
-                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                    <Border Style="{StaticResource RowDividerStyle}" />
+
+                    <Grid>
+                        <TextBlock Text="点击时弹出概率" FontSize="12" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                         <TextBlock Text="{Binding BubbleChance, StringFormat={}{0:F0}%}"
                                    HorizontalAlignment="Right"
                                    Style="{StaticResource ValueTextStyle}" />
                     </Grid>
-                    <Slider Margin="0,6,0,0"
+                    <Slider Margin="0,4,0,0"
                             Minimum="0"
                             Maximum="100"
                             SmallChange="5"
@@ -54,14 +58,12 @@
                             Value="{Binding BubbleChance, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
                     <Grid Margin="0,10,0,0">
-                        <TextBlock Text="气泡显示时长"
-                                   FontSize="13"
-                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                        <TextBlock Text="气泡显示时长" FontSize="12" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                         <TextBlock Text="{Binding BubbleSeconds, StringFormat={}{0:F1} 秒}"
                                    HorizontalAlignment="Right"
                                    Style="{StaticResource ValueTextStyle}" />
                     </Grid>
-                    <Slider Margin="0,6,0,0"
+                    <Slider Margin="0,4,0,0"
                             Minimum="1"
                             Maximum="8"
                             SmallChange="0.2"
@@ -71,7 +73,112 @@
                 </StackPanel>
             </ui:Card>
 
-            <ui:Card Padding="18" Margin="0,12,0,0">
+            <TextBlock Text="提示音效" Style="{StaticResource SectionLabelStyle}" />
+            <ui:Card Style="{StaticResource SectionCardStyle}">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="分场景提示音" Style="{StaticResource CardTitleStyle}" />
+                            <TextBlock Text="为点击互动、定时提醒、番茄钟完成分别设置提示音；动作自带 WAV 音效仍优先播放" Style="{StaticResource HintTextStyle}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1"
+                                    Orientation="Horizontal"
+                                    VerticalAlignment="Center"
+                                    Margin="12,0,0,0">
+                            <TextBlock Text="互动音效"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,6,0"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            <ui:ToggleSwitch VerticalAlignment="Center"
+                                             ToolTip="播放素材包自带互动音效、提醒与番茄钟提示音的总开关"
+                                             IsChecked="{Binding SoundEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <ItemsControl ItemsSource="{Binding SoundSlots}" Margin="0,4,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel>
+                                    <Border Style="{StaticResource RowDividerStyle}" />
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Title}" Style="{StaticResource SettingTitleStyle}" />
+                                            <TextBlock Text="{Binding Hint}" Style="{StaticResource SettingHintStyle}" />
+                                        </StackPanel>
+                                        <ui:ToggleSwitch Grid.Column="1"
+                                                         VerticalAlignment="Center"
+                                                         Margin="12,0,0,0"
+                                                         ToolTip="开启 / 关闭该提示音"
+                                                         IsChecked="{Binding Enabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    </Grid>
+
+                                    <TextBlock Text="{Binding StateText}"
+                                               Margin="0,6,0,0"
+                                               FontSize="12"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                               TextWrapping="Wrap" />
+
+                                    <Grid Margin="0,8,0,0" IsEnabled="{Binding Enabled}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="音量"
+                                                   VerticalAlignment="Center"
+                                                   FontSize="12"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                        <Slider Grid.Column="1"
+                                                Margin="10,0,10,0"
+                                                Minimum="0"
+                                                Maximum="100"
+                                                SmallChange="5"
+                                                LargeChange="10"
+                                                IsMoveToPointEnabled="True"
+                                                Value="{Binding Volume, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                        <TextBlock Grid.Column="2"
+                                                   Text="{Binding Volume, StringFormat={}{0:F0}%}"
+                                                   Style="{StaticResource ValueTextStyle}" />
+                                    </Grid>
+
+                                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                        <Button Content="试听"
+                                                ToolTip="按当前音量试听一次（忽略开关状态）"
+                                                Command="{Binding DataContext.PreviewSoundCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}"
+                                                Style="{StaticResource SecondaryButtonStyle}"
+                                                Margin="0,0,8,0" />
+                                        <Button Content="导入音频…"
+                                                ToolTip="导入 WAV 或 MP3 音频替换内置提示音"
+                                                Command="{Binding DataContext.ImportSoundCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}"
+                                                Style="{StaticResource SecondaryButtonStyle}"
+                                                Margin="0,0,8,0" />
+                                        <Button Content="恢复默认"
+                                                ToolTip="删除自定义音频并恢复内置提示音"
+                                                Visibility="{Binding HasCustom, Converter={StaticResource BoolToVis}}"
+                                                Command="{Binding DataContext.ResetSoundCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}"
+                                                Style="{StaticResource SecondaryButtonStyle}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </ui:Card>
+
+            <TextBlock Text="导入反馈" Style="{StaticResource SectionLabelStyle}" />
+            <ui:Card Style="{StaticResource SectionCardStyle}">
                 <StackPanel>
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -80,11 +187,11 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel>
                             <TextBlock Text="拖拽导入成功提示" Style="{StaticResource CardTitleStyle}" />
-                            <TextBlock Text="把素材包或图片拖到桌宠身上导入成功后，弹出一句气泡提示"
-                                       Style="{StaticResource HintTextStyle}" />
+                            <TextBlock Text="把素材包或图片拖到桌宠身上导入成功后，弹出一句气泡提示" Style="{StaticResource HintTextStyle}" />
                         </StackPanel>
                         <ui:ToggleSwitch Grid.Column="1"
                                          VerticalAlignment="Center"
+                                         Margin="12,0,0,0"
                                          IsChecked="{Binding ImportSuccessBubbleEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                     </Grid>
                     <TextBox Text="{Binding ImportSuccessText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"

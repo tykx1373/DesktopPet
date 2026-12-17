@@ -15,7 +15,10 @@ public sealed class PetDefinition
 
     public required IReadOnlyList<SpriteFrame> IdleFrames { get; init; }
 
-    public required IReadOnlyList<ReactionDefinition> Reactions { get; init; }
+    public List<ReactionDefinition> Reactions { get; init; } = [];
+
+    /// <summary>贴边停留时播放的点击动作 ID（素材包可选提供）。</summary>
+    public string? EdgeReactionId { get; init; }
 
     /// <summary>可选的注视/眼神过渡帧（由素材包提供，例如从侧目到注视的多帧过渡）。</summary>
     public IReadOnlyList<SpriteFrame>? LookFrames { get; init; }

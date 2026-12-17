@@ -46,6 +46,22 @@ public partial class CustomPage : UserControl
         }
     }
 
+    private void OnPetGroupToggleClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: PetGroupViewModel group })
+        {
+            group.IsExpanded = !group.IsExpanded;
+        }
+    }
+
+    private void OnReactionGroupToggleClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: ReactionGroupViewModel group })
+        {
+            group.IsExpanded = !group.IsExpanded;
+        }
+    }
+
     private void OnAdvancedImportClick(object sender, RoutedEventArgs e)
     {
         if (DataContext is not SettingsViewModel viewModel)

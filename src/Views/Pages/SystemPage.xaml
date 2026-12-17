@@ -5,109 +5,156 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="28,4,28,20">
             <TextBlock Text="系统" Style="{StaticResource PageTitleStyle}" />
-            <TextBlock Text="开机启动、托盘常驻、配置文件与运行日志"
+            <TextBlock Text="启动与托盘、全局快捷键，以及配置、备份和日志"
                        Style="{StaticResource PageSubtitleStyle}" />
 
-            <ui:Card Padding="18" Margin="0,18,0,0">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
+            <TextBlock Text="启动与托盘" Style="{StaticResource SectionLabelStyle}" />
+            <ui:Card Style="{StaticResource SectionCardStyle}">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="开机自启" Style="{StaticResource SettingTitleStyle}" />
+                            <TextBlock Text="登录 Windows 后自动启动桌宠（写入当前用户启动项）" Style="{StaticResource SettingHintStyle}" />
+                        </StackPanel>
+                        <ui:ToggleSwitch Grid.Column="1"
+                                         VerticalAlignment="Center"
+                                         Margin="12,0,0,0"
+                                         IsChecked="{Binding AutoStart, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    </Grid>
+
+                    <Border Style="{StaticResource RowDividerStyle}" />
+
                     <StackPanel>
-                        <TextBlock Text="开机自启"
-                                   FontSize="15"
-                                   FontWeight="SemiBold"
-                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                        <TextBlock Text="登录 Windows 后自动启动桌宠（写入当前用户启动项）"
-                                   Margin="0,4,0,0"
-                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                   TextWrapping="Wrap" />
-                    </StackPanel>
-                    <ui:ToggleSwitch Grid.Column="1"
-                                     VerticalAlignment="Center"
-                                     IsChecked="{Binding AutoStart, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                </Grid>
-            </ui:Card>
-
-            <ui:Card Padding="18" Margin="0,12,0,0">
-                <StackPanel>
-                    <TextBlock Text="托盘图标"
-                               FontSize="15"
-                               FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                    <TextBlock Text="程序启动后常驻系统托盘：双击托盘图标打开设置；右键菜单可显示 / 隐藏桌宠、切换形象、打开设置、开关自由活动与开机自启，或退出程序。关闭设置窗口只会隐藏窗口，不会退出程序。"
-                               Margin="0,6,0,0"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                               TextWrapping="Wrap" />
-                </StackPanel>
-            </ui:Card>
-
-            <ui:Card Padding="18" Margin="0,12,0,0">
-                <StackPanel>
-                    <TextBlock Text="配置文件"
-                               FontSize="15"
-                               FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                    <TextBlock Text="当前形象、显示大小、帧率、漫游与开机自启等设置都保存在这里："
-                               Margin="0,6,0,0"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                               TextWrapping="Wrap" />
-                    <TextBlock Text="{Binding SettingsPath}"
-                               Margin="0,4,0,0"
-                               FontSize="12"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                               TextWrapping="Wrap" />
-                    <Button Content="打开配置文件夹"
-                            Command="{Binding OpenConfigFolderCommand}"
-                            HorizontalAlignment="Left"
-                            Padding="14,6"
-                            Margin="0,12,0,0" />
-                </StackPanel>
-            </ui:Card>
-
-            <ui:Card Padding="18" Margin="0,12,0,0">
-                <StackPanel>
-                    <TextBlock Text="备份与迁移"
-                               FontSize="15"
-                               FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                    <TextBlock Text="把当前设置、素材包与自定义素材打包成一个 .zip，方便备份或换电脑迁移（不包含日志与内置资源）。恢复时会覆盖同名设置与素材，备份中没有的内容会保留。"
-                               Margin="0,6,0,0"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                               TextWrapping="Wrap" />
-                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                        <Button Content="导出备份…"
-                                Command="{Binding ExportBackupCommand}"
-                                Padding="14,6"
-                                Margin="0,0,8,0" />
-                        <Button Content="从备份恢复…"
-                                Command="{Binding RestoreBackupCommand}"
-                                Padding="14,6" />
+                        <TextBlock Text="托盘常驻" Style="{StaticResource SettingTitleStyle}" />
+                        <TextBlock Text="程序常驻系统托盘，关闭设置窗口只会隐藏不会退出；双击托盘图标打开设置，右键菜单可显示 / 隐藏桌宠、稍后提醒、切换形象、番茄钟、静音提醒、锁定桌宠与退出。"
+                                   Style="{StaticResource SettingHintStyle}" />
                     </StackPanel>
                 </StackPanel>
             </ui:Card>
 
-            <ui:Card Padding="18" Margin="0,12,0,0">
+            <TextBlock Text="全局快捷键" Style="{StaticResource SectionLabelStyle}" />
+            <ui:Card Style="{StaticResource SectionCardStyle}">
                 <StackPanel>
-                    <TextBlock Text="运行日志"
-                               FontSize="15"
-                               FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                    <TextBlock Text="程序会按天记录启动、形象加载、素材包导入、检查更新与异常信息（单个文件超过 2 MB 自动滚动，保留 14 天）。反馈 Bug 时可打开日志文件夹并附上最近几天的日志。"
-                               Margin="0,6,0,0"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                               TextWrapping="Wrap" />
-                    <TextBlock Text="{Binding LogPath}"
-                               Margin="0,4,0,0"
-                               FontSize="12"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                               TextWrapping="Wrap" />
-                    <Button Content="打开日志文件夹"
-                            Command="{Binding OpenLogFolderCommand}"
-                            HorizontalAlignment="Left"
-                            Padding="14,6"
-                            Margin="0,12,0,0" />
+                    <TextBlock Text="快捷键动作" Style="{StaticResource CardTitleStyle}" />
+                    <TextBlock Text="点击输入框后直接按下组合键录制（至少包含 Ctrl / Alt / Shift / Win 之一），打开右侧开关启用；被其他程序占用时底部会提示失败项。"
+                               Style="{StaticResource HintTextStyle}" />
+                    <ItemsControl ItemsSource="{Binding Hotkeys}" Margin="0,4,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel>
+                                    <Border Style="{StaticResource RowDividerStyle}" />
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Title}" Style="{StaticResource SettingTitleStyle}" />
+                                            <TextBlock Text="{Binding Hint}" Style="{StaticResource SettingHintStyle}" />
+                                        </StackPanel>
+                                        <TextBox Grid.Column="1"
+                                                 Width="140"
+                                                 IsReadOnly="True"
+                                                 IsReadOnlyCaretVisible="False"
+                                                 Style="{StaticResource FieldTextBoxStyle}"
+                                                 TextAlignment="Center"
+                                                 Text="{Binding GestureDisplay, Mode=OneWay}"
+                                                 Tag="{Binding ActionKey}"
+                                                 PreviewKeyDown="OnHotkeyKeyDown"
+                                                 Margin="8,0,0,0"
+                                                 ToolTip="点击输入框后按下组合键录制（至少包含 Ctrl / Alt / Shift / Win 之一）" />
+                                        <ui:ToggleSwitch Grid.Column="2"
+                                                         VerticalAlignment="Center"
+                                                         Margin="12,0,0,0"
+                                                         ToolTip="启用 / 停用该快捷键"
+                                                         IsChecked="{Binding Enabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                        <Button Grid.Column="3"
+                                                Content="清除"
+                                                Command="{Binding DataContext.ClearHotkeyCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}"
+                                                Style="{StaticResource SecondaryButtonStyle}"
+                                                Margin="8,0,0,0"
+                                                ToolTip="清除组合键并关闭该快捷键" />
+                                    </Grid>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </ui:Card>
+
+            <TextBlock Text="数据与维护" Style="{StaticResource SectionLabelStyle}" />
+            <ui:Card Style="{StaticResource SectionCardStyle}">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="配置文件" Style="{StaticResource SettingTitleStyle}" />
+                            <TextBlock Text="保存形象、行为、提醒、音效、快捷键与停靠区等全部设置" Style="{StaticResource SettingHintStyle}" />
+                            <TextBlock Text="{Binding SettingsPath}"
+                                       Margin="0,5,0,0"
+                                       FontSize="11"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+                        <Button Grid.Column="1"
+                                Content="打开配置文件夹"
+                                Command="{Binding OpenConfigFolderCommand}"
+                                Style="{StaticResource SecondaryButtonStyle}"
+                                VerticalAlignment="Center"
+                                Margin="12,0,0,0" />
+                    </Grid>
+
+                    <Border Style="{StaticResource RowDividerStyle}" />
+
+                    <StackPanel>
+                        <TextBlock Text="备份与迁移" Style="{StaticResource SettingTitleStyle}" />
+                        <TextBlock Text="把设置、统计、素材包、自定义形象 / 动作与提示音打包为 .zip；恢复时覆盖同名内容，备份中没有的会保留（不包含日志与内置资源）"
+                                   Style="{StaticResource SettingHintStyle}" />
+                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                            <Button Content="导出备份…"
+                                    Command="{Binding ExportBackupCommand}"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    Margin="0,0,8,0" />
+                            <Button Content="从备份恢复…"
+                                    Command="{Binding RestoreBackupCommand}"
+                                    Style="{StaticResource SecondaryButtonStyle}" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <Border Style="{StaticResource RowDividerStyle}" />
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="运行日志" Style="{StaticResource SettingTitleStyle}" />
+                            <TextBlock Text="按天记录启动、资源加载、导入、检查更新与异常；单个文件超 2 MB 自动滚动，保留 14 天。反馈 Bug 时可附上最近几天的日志。"
+                                       Style="{StaticResource SettingHintStyle}" />
+                            <TextBlock Text="{Binding LogPath}"
+                                       Margin="0,5,0,0"
+                                       FontSize="11"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+                        <Button Grid.Column="1"
+                                Content="打开日志文件夹"
+                                Command="{Binding OpenLogFolderCommand}"
+                                Style="{StaticResource SecondaryButtonStyle}"
+                                VerticalAlignment="Center"
+                                Margin="12,0,0,0" />
+                    </Grid>
                 </StackPanel>
             </ui:Card>
         </StackPanel>

@@ -207,6 +207,10 @@
                                                           VerticalAlignment="Center"
                                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                                             </StackPanel>
+                                            <CheckBox Content="贴边动作（桌宠贴近屏幕边缘停留时播放，同一形象只选一个）"
+                                                      IsChecked="{Binding IsEdgeAction}"
+                                                      Margin="0,6,0,0"
+                                                      Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                                         </StackPanel>
                                     </Border>
                                 </DataTemplate>

@@ -30,6 +30,9 @@ public sealed class PackPet
 
     public string FramesDir { get; set; } = "";
 
+    /// <summary>可选的贴边动作 ID（该形象贴近屏幕边缘停留时播放）。</summary>
+    public string EdgeReaction { get; set; } = "";
+
     public string? LookDir { get; set; }
 
     public string? BlinkLowDir { get; set; }

@@ -1,7 +1,9 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
+using System.Text;
 using System.Windows;
+using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DesktopPet.Models;
@@ -12,6 +14,8 @@ namespace DesktopPet.ViewModels;
 public sealed record ReminderTypeOption(ReminderType Value, string Label);
 
 public sealed record ReminderStyleOption(ReminderStyle Value, string Label);
+
+public sealed record SnoozeOption(double Value, string Label);
 
 public partial class SettingsViewModel : ObservableObject
 {
@@ -26,10 +30,18 @@ public partial class SettingsViewModel : ObservableObject
     private readonly BackupService _backupService;
     private readonly PomodoroService _pomodoroService;
     private readonly ParticleAssetService _particleAssets;
+    private readonly SoundService _soundService;
+    private readonly StatsService _statsService;
+    private readonly ReminderService _reminderService;
+    private readonly AssetExportService _exportService;
+    private readonly AssetCheckService _checkService;
     private readonly Action _openSettings;
     private readonly Action _exit;
     private readonly Action? _onAssetsChanged;
     private readonly Action<ReminderDefinition>? _previewReminder;
+    private readonly Action? _resetPetPosition;
+    private readonly Func<IReadOnlyList<string>>? _reloadHotkeys;
+    private readonly Func<Point?>? _captureDockArea;
 
     [ObservableProperty]
     private bool _wanderEnabled;
@@ -42,6 +54,9 @@ public partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty]
     private double _fps;
+
+    [ObservableProperty]
+    private bool _gpuAccelerationEnabled;
 
     [ObservableProperty]
     private bool _autoStart;
@@ -91,6 +106,57 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private double _autoRotateSeconds;
 
+    [ObservableProperty]
+    private bool _rememberPosition;
+
+    [ObservableProperty]
+    private bool _lookFollowEnabled;
+
+    [ObservableProperty]
+    private bool _edgeActionEnabled;
+
+    [ObservableProperty]
+    private bool _statsEnabled;
+
+    [ObservableProperty]
+    private bool _remindersMuted;
+
+    [ObservableProperty]
+    private bool _trayNotifyWhenHidden;
+
+    [ObservableProperty]
+    private double _snoozeMinutes;
+
+    [ObservableProperty]
+    private bool _quietHoursEnabled;
+
+    [ObservableProperty]
+    private string _quietStart = "23:00";
+
+    [ObservableProperty]
+    private string _quietEnd = "08:00";
+
+    [ObservableProperty]
+    private bool _isPetLocked;
+
+    [ObservableProperty]
+    private string _assetSearchText = "";
+
+    [ObservableProperty]
+    private bool _packsExpanded = true;
+
+    [ObservableProperty]
+    private int _todayWaterCount;
+
+    [ObservableProperty]
+    private int _todaySitCount;
+
+    [ObservableProperty]
+    private int _todayEyeCount;
+
+    [ObservableProperty]
+    private int _todayStretchCount;
+
     private string _selectedPetId;
 
     [ObservableProperty]
@@ -115,16 +181,16 @@ public partial class SettingsViewModel : ObservableObject
 
             _settings.Current.SelectedPetId = value;
             _settings.ApplyChange();
-            RefreshReactions();
+            RefreshReactionGroups();
             OnPropertyChanged(nameof(CurrentPetName));
         }
     }
 
     public ObservableCollection<PetOptionViewModel> Pets { get; } = [];
 
-    public ObservableCollection<PetOptionViewModel> CustomPets { get; } = [];
+    public ObservableCollection<PetGroupViewModel> CustomPetGroups { get; } = [];
 
-    public ObservableCollection<ReactionOptionViewModel> Reactions { get; } = [];
+    public ObservableCollection<ReactionGroupViewModel> ReactionGroups { get; } = [];
 
     public ObservableCollection<PackOptionViewModel> Packs { get; } = [];
 
@@ -132,7 +198,53 @@ public partial class SettingsViewModel : ObservableObject
 
     public ObservableCollection<ParticleOptionViewModel> ParticleOptions { get; } = [];
 
+    public ObservableCollection<SoundSlotViewModel> SoundSlots { get; } = [];
+
+    public ObservableCollection<HotkeyOptionViewModel> Hotkeys { get; } = [];
+
     public PomodoroViewModel Pomodoro { get; }
+
+    public IReadOnlyList<SnoozeOption> SnoozeOptions { get; } =
+    [
+        new(5, "5 分钟"),
+        new(10, "10 分钟"),
+        new(15, "15 分钟"),
+    ];
+
+    public string PacksExpandText => PacksExpanded ? "收起" : "展开";
+
+    /// <summary>自动归位模式二选一（供 RadioButton 绑定）。</summary>
+    public bool DockEdgeSelected
+    {
+        get => _settings.Current.DockMode == DockMode.Edge;
+        set
+        {
+            if (value)
+            {
+                SetDockMode(DockMode.Edge);
+            }
+        }
+    }
+
+    public bool DockCustomSelected
+    {
+        get => _settings.Current.DockMode == DockMode.Custom;
+        set
+        {
+            if (value)
+            {
+                SetDockMode(DockMode.Custom);
+            }
+        }
+    }
+
+    public bool IsCustomDockMode => _settings.Current.DockMode == DockMode.Custom;
+
+    public string DockAreaStatus => BuildDockAreaStatus();
+
+    public bool CanSnooze => _reminderService.CanSnooze;
+
+    public string SnoozeMenuText => _reminderService.SnoozeMenuText;
 
     public IReadOnlyList<ReminderTypeOption> ReminderTypeOptions { get; } =
     [
@@ -175,7 +287,7 @@ public partial class SettingsViewModel : ObservableObject
     private bool _isCheckingUpdates;
 
     public string VersionText =>
-        $"版本 {typeof(SettingsViewModel).Assembly.GetName().Version?.ToString(3) ?? "1.11.0"}";
+        $"版本 {typeof(SettingsViewModel).Assembly.GetName().Version?.ToString(3) ?? "1.12.0"}";
 
     public string SettingsPath => _settings.FilePath;
 
@@ -192,10 +304,18 @@ public partial class SettingsViewModel : ObservableObject
         BackupService backupService,
         PomodoroService pomodoroService,
         ParticleAssetService particleAssets,
+        SoundService soundService,
+        StatsService statsService,
+        ReminderService reminderService,
+        AssetExportService exportService,
+        AssetCheckService checkService,
         Action openSettings,
         Action exit,
         Action? onAssetsChanged = null,
-        Action<ReminderDefinition>? previewReminder = null)
+        Action<ReminderDefinition>? previewReminder = null,
+        Action? resetPetPosition = null,
+        Func<IReadOnlyList<string>>? reloadHotkeys = null,
+        Func<Point?>? captureDockArea = null)
     {
         _settings = settings;
         _autoStartService = autoStart;
@@ -208,15 +328,24 @@ public partial class SettingsViewModel : ObservableObject
         _backupService = backupService;
         _pomodoroService = pomodoroService;
         _particleAssets = particleAssets;
+        _soundService = soundService;
+        _statsService = statsService;
+        _reminderService = reminderService;
+        _exportService = exportService;
+        _checkService = checkService;
         _openSettings = openSettings;
         _exit = exit;
         _onAssetsChanged = onAssetsChanged;
         _previewReminder = previewReminder;
+        _resetPetPosition = resetPetPosition;
+        _reloadHotkeys = reloadHotkeys;
+        _captureDockArea = captureDockArea;
 
         _wanderEnabled = settings.Current.WanderEnabled;
         _wanderSpeed = settings.Current.WanderSpeed;
         _displayHeight = settings.Current.DisplayHeight;
         _fps = settings.Current.Fps;
+        _gpuAccelerationEnabled = settings.Current.GpuAccelerationEnabled;
         _autoStart = autoStart.IsEnabled();
         _soundEnabled = settings.Current.SoundEnabled;
         _particlesEnabled = settings.Current.ParticlesEnabled;
@@ -233,8 +362,23 @@ public partial class SettingsViewModel : ObservableObject
         _bubbleSeconds = settings.Current.BubbleSeconds;
         _importSuccessBubbleEnabled = settings.Current.ImportSuccessBubbleEnabled;
         _importSuccessText = settings.Current.ImportSuccessText;
-        Pomodoro = new PomodoroViewModel(settings, pomodoroService);
+        _rememberPosition = settings.Current.RememberPosition;
+        _lookFollowEnabled = settings.Current.LookFollowEnabled;
+        _edgeActionEnabled = settings.Current.EdgeActionEnabled;
+        _statsEnabled = settings.Current.StatsEnabled;
+        _remindersMuted = settings.Current.RemindersMuted;
+        _trayNotifyWhenHidden = settings.Current.TrayNotifyWhenHidden;
+        _snoozeMinutes = settings.Current.SnoozeMinutes;
+        _quietHoursEnabled = settings.Current.QuietHoursEnabled;
+        _quietStart = settings.Current.QuietStart;
+        _quietEnd = settings.Current.QuietEnd;
+
+        Pomodoro = new PomodoroViewModel(settings, pomodoroService, statsService);
         BuildParticleOptions();
+        BuildSoundSlots();
+        BuildHotkeys();
+        _statsService.Changed += RefreshStats;
+        RefreshStats();
 
         foreach (var definition in settings.Current.Reminders)
         {
@@ -262,6 +406,40 @@ public partial class SettingsViewModel : ObservableObject
         ParticleOptions.Add(new ParticleOptionViewModel(_settings, _particleAssets, ParticleKind.Note, "久坐音符", "久坐 / 拉伸风格提醒时飘起"));
     }
 
+    private void BuildSoundSlots()
+    {
+        SoundSlots.Clear();
+        SoundSlots.Add(new SoundSlotViewModel(_settings, _soundService, SoundSlot.Click));
+        SoundSlots.Add(new SoundSlotViewModel(_settings, _soundService, SoundSlot.Reminder));
+        SoundSlots.Add(new SoundSlotViewModel(_settings, _soundService, SoundSlot.Pomodoro));
+    }
+
+    private void BuildHotkeys()
+    {
+        Hotkeys.Clear();
+        Hotkeys.Add(new HotkeyOptionViewModel(_settings, HotkeyAction.TogglePet, "toggle-pet", "显示 / 隐藏桌宠", "切换桌宠显示与隐藏状态", OnHotkeyChanged));
+        Hotkeys.Add(new HotkeyOptionViewModel(_settings, HotkeyAction.NextPet, "next-pet", "切换到下一个形象", "按当前排序轮播到下一个形象", OnHotkeyChanged));
+        Hotkeys.Add(new HotkeyOptionViewModel(_settings, HotkeyAction.PomodoroToggle, "pomodoro", "番茄钟开始 / 暂停", "未开始时开始专注，进行中暂停或继续", OnHotkeyChanged));
+        Hotkeys.Add(new HotkeyOptionViewModel(_settings, HotkeyAction.MuteReminders, "mute", "提醒静音开关", "切换全局静音提醒（仍会记录到日志）", OnHotkeyChanged));
+        Hotkeys.Add(new HotkeyOptionViewModel(_settings, HotkeyAction.ToggleLock, "lock", "锁定 / 解锁桌宠", "锁定后桌宠鼠标穿透，只能从托盘或快捷键解除", OnHotkeyChanged));
+    }
+
+    private void OnHotkeyChanged(HotkeyOptionViewModel item)
+    {
+        var errors = _reloadHotkeys?.Invoke() ?? [];
+        if (errors.Count > 0)
+        {
+            StatusMessage = $"快捷键注册失败（按键被占用或无效）：{string.Join("、", errors)}";
+            LogService.Warn($"全局快捷键注册失败：{string.Join("、", errors)}");
+        }
+        else
+        {
+            StatusMessage = item.Enabled
+                ? $"已更新快捷键：{item.Title} = {item.GestureDisplay}"
+                : $"已关闭快捷键：{item.Title}";
+        }
+    }
+
     private void RebuildCollections()
     {
         var current = _library.Pets.FirstOrDefault(p => p.Id == _selectedPetId) ?? _library.Pets.FirstOrDefault();
@@ -273,7 +451,6 @@ public partial class SettingsViewModel : ObservableObject
         }
 
         Pets.Clear();
-        CustomPets.Clear();
         foreach (var pet in _library.Pets)
         {
             var option = new PetOptionViewModel
@@ -287,17 +464,38 @@ public partial class SettingsViewModel : ObservableObject
                 IsSelected = pet.Id == _selectedPetId,
             };
             Pets.Add(option);
-            if (pet.Group == "自定义")
-            {
-                CustomPets.Add(option);
-            }
         }
 
-        RefreshReactions();
-        RefreshPacks();
+        RefreshAssetLists();
         OnPropertyChanged(nameof(CurrentPetName));
         OnPropertyChanged(nameof(HasRemovedReactions));
         OnPropertyChanged(nameof(HasPets));
+    }
+
+    private void RefreshAssetLists()
+    {
+        RefreshPacks();
+        RefreshCustomPetGroups();
+        RefreshReactionGroups();
+    }
+
+    private bool MatchesSearch(params string?[] fields)
+    {
+        var query = AssetSearchText.Trim();
+        if (query.Length == 0)
+        {
+            return true;
+        }
+
+        foreach (var field in fields)
+        {
+            if (!string.IsNullOrEmpty(field) && field.Contains(query, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void RefreshPacks()
@@ -318,27 +516,73 @@ public partial class SettingsViewModel : ObservableObject
                 detail += $" · {manifest.Description}";
             }
 
+            var name = string.IsNullOrWhiteSpace(manifest.Name) ? manifest.Id : manifest.Name;
+            if (!MatchesSearch(name, manifest.Id, manifest.Author, manifest.Description, manifest.Version))
+            {
+                continue;
+            }
+
             Packs.Add(new PackOptionViewModel
             {
                 Id = manifest.Id,
-                Name = string.IsNullOrWhiteSpace(manifest.Name) ? manifest.Id : manifest.Name,
+                Name = name,
                 DetailText = detail,
             });
         }
     }
 
-    private void RefreshReactions()
+    private void RefreshCustomPetGroups()
     {
-        Reactions.Clear();
+        CustomPetGroups.Clear();
+        var groups = new Dictionary<string, PetGroupViewModel>(StringComparer.Ordinal);
+        foreach (var pet in _library.Pets)
+        {
+            if (pet.Group != "自定义")
+            {
+                continue;
+            }
+
+            var meta = pet.IdleFrames.Count > 1 ? $"{pet.IdleFrames.Count} 帧动画" : "静态形象";
+            if (!MatchesSearch(pet.Name, pet.Id, pet.Group, meta))
+            {
+                continue;
+            }
+
+            var groupName = string.IsNullOrWhiteSpace(pet.Group) ? "自定义" : pet.Group;
+            if (!groups.TryGetValue(groupName, out var group))
+            {
+                group = new PetGroupViewModel(groupName);
+                groups[groupName] = group;
+                CustomPetGroups.Add(group);
+            }
+
+            group.Items.Add(new PetOptionViewModel
+            {
+                Id = pet.Id,
+                Name = string.IsNullOrWhiteSpace(pet.Name) ? pet.Id : pet.Name,
+                Group = pet.Group,
+                Badge = pet.Badge,
+                Meta = meta,
+                Preview = pet.PreviewImage,
+                IsSelected = pet.Id == _selectedPetId,
+            });
+        }
+    }
+
+    private void RefreshReactionGroups()
+    {
+        ReactionGroups.Clear();
         var pet = _library.Pets.FirstOrDefault(p => p.Id == _selectedPetId) ?? _library.Pets.FirstOrDefault();
         if (pet == null)
         {
             return;
         }
 
+        var builtinGroup = new ReactionGroupViewModel("内置动作");
+        var customGroup = new ReactionGroupViewModel("自定义动作");
         foreach (var reaction in pet.Reactions)
         {
-            var isCustom = reaction.Id.StartsWith("custom.", StringComparison.Ordinal);
+            var isCustom = IsCustomReactionId(reaction.Id);
             var kind = reaction.OverrideFrames == null && reaction.OverrideSequence == null
                 ? "动作效果"
                 : reaction.OverrideFrames is { Count: 1 } && reaction.OverrideSequence == null
@@ -346,12 +590,30 @@ public partial class SettingsViewModel : ObservableObject
                     : reaction.OverrideSequence != null
                         ? $"动图 · {reaction.OverrideSequence.FrameCount} 帧"
                         : $"动图 · {reaction.OverrideFrames?.Count ?? 0} 帧";
-            Reactions.Add(new ReactionOptionViewModel
+            var detail = $"{(isCustom ? "自定义" : "内置")} · {kind}";
+            if (!MatchesSearch(reaction.Name, reaction.Id, detail))
+            {
+                continue;
+            }
+
+            var target = isCustom ? customGroup : builtinGroup;
+            target.Items.Add(new ReactionOptionViewModel
             {
                 Id = reaction.Id,
                 Name = reaction.Name,
-                DetailText = $"{(isCustom ? "自定义" : "内置")} · {kind}",
+                DetailText = detail,
+                IsCustom = isCustom,
             });
+        }
+
+        if (builtinGroup.Count > 0)
+        {
+            ReactionGroups.Add(builtinGroup);
+        }
+
+        if (customGroup.Count > 0)
+        {
+            ReactionGroups.Add(customGroup);
         }
     }
 
@@ -376,6 +638,17 @@ public partial class SettingsViewModel : ObservableObject
     partial void OnFpsChanged(double value)
     {
         _settings.Current.Fps = value;
+        _settings.ApplyChange();
+    }
+
+    partial void OnGpuAccelerationEnabledChanged(bool value)
+    {
+        if (_settings.Current.GpuAccelerationEnabled == value)
+        {
+            return;
+        }
+
+        _settings.Current.GpuAccelerationEnabled = value;
         _settings.ApplyChange();
     }
 
@@ -542,6 +815,571 @@ public partial class SettingsViewModel : ObservableObject
 
         _settings.Current.ParticleAmount = clamped;
         _settings.ApplyChange();
+    }
+
+    partial void OnRememberPositionChanged(bool value)
+    {
+        if (_settings.Current.RememberPosition == value)
+        {
+            return;
+        }
+
+        _settings.Current.RememberPosition = value;
+        _settings.ApplyChange();
+    }
+
+    partial void OnLookFollowEnabledChanged(bool value)
+    {
+        if (_settings.Current.LookFollowEnabled == value)
+        {
+            return;
+        }
+
+        _settings.Current.LookFollowEnabled = value;
+        _settings.ApplyChange();
+    }
+
+    partial void OnEdgeActionEnabledChanged(bool value)
+    {
+        if (_settings.Current.EdgeActionEnabled == value)
+        {
+            return;
+        }
+
+        _settings.Current.EdgeActionEnabled = value;
+        _settings.ApplyChange();
+    }
+
+    partial void OnStatsEnabledChanged(bool value)
+    {
+        if (_settings.Current.StatsEnabled == value)
+        {
+            return;
+        }
+
+        _settings.Current.StatsEnabled = value;
+        _settings.ApplyChange();
+        _statsService.NotifyChanged();
+    }
+
+    partial void OnRemindersMutedChanged(bool value)
+    {
+        if (_settings.Current.RemindersMuted == value)
+        {
+            return;
+        }
+
+        _settings.Current.RemindersMuted = value;
+        _settings.ApplyChange();
+    }
+
+    partial void OnTrayNotifyWhenHiddenChanged(bool value)
+    {
+        if (_settings.Current.TrayNotifyWhenHidden == value)
+        {
+            return;
+        }
+
+        _settings.Current.TrayNotifyWhenHidden = value;
+        _settings.ApplyChange();
+    }
+
+    partial void OnSnoozeMinutesChanged(double value)
+    {
+        var clamped = Math.Clamp(Math.Round(value <= 0 ? 5 : value), 1, 30);
+        if (Math.Abs(clamped - value) > 0.001)
+        {
+            _snoozeMinutes = clamped;
+            OnPropertyChanged(nameof(SnoozeMinutes));
+        }
+
+        if (Math.Abs(_settings.Current.SnoozeMinutes - clamped) <= 0.001)
+        {
+            return;
+        }
+
+        _settings.Current.SnoozeMinutes = clamped;
+        _settings.ApplyChange();
+    }
+
+    partial void OnQuietHoursEnabledChanged(bool value)
+    {
+        if (_settings.Current.QuietHoursEnabled == value)
+        {
+            return;
+        }
+
+        _settings.Current.QuietHoursEnabled = value;
+        _settings.ApplyChange();
+    }
+
+    partial void OnQuietStartChanged(string value)
+    {
+        value ??= "";
+        if (value.Length > 5)
+        {
+            value = value[..5];
+            _quietStart = value;
+            OnPropertyChanged(nameof(QuietStart));
+        }
+
+        if (_settings.Current.QuietStart == value)
+        {
+            return;
+        }
+
+        _settings.Current.QuietStart = value;
+        _settings.ApplyChange();
+    }
+
+    partial void OnQuietEndChanged(string value)
+    {
+        value ??= "";
+        if (value.Length > 5)
+        {
+            value = value[..5];
+            _quietEnd = value;
+            OnPropertyChanged(nameof(QuietEnd));
+        }
+
+        if (_settings.Current.QuietEnd == value)
+        {
+            return;
+        }
+
+        _settings.Current.QuietEnd = value;
+        _settings.ApplyChange();
+    }
+
+    partial void OnAssetSearchTextChanged(string value)
+    {
+        RefreshAssetLists();
+        OnPropertyChanged(nameof(HasAssetSearch));
+    }
+
+    public bool HasAssetSearch => !string.IsNullOrWhiteSpace(AssetSearchText);
+
+    [RelayCommand]
+    private void ClearAssetSearch()
+    {
+        AssetSearchText = "";
+    }
+
+    partial void OnPacksExpandedChanged(bool value)
+    {
+        OnPropertyChanged(nameof(PacksExpandText));
+    }
+
+    private void RefreshStats()
+    {
+        TodayWaterCount = _statsService.TodayReminderCount(ReminderCategory.Water);
+        TodaySitCount = _statsService.TodayReminderCount(ReminderCategory.Sit);
+        TodayEyeCount = _statsService.TodayReminderCount(ReminderCategory.Eye);
+        TodayStretchCount = _statsService.TodayReminderCount(ReminderCategory.Stretch);
+    }
+
+    [RelayCommand]
+    private void SnoozeLastReminder()
+    {
+        if (!_reminderService.SnoozeLast())
+        {
+            StatusMessage = "当前没有可稍后提醒的提醒";
+            return;
+        }
+
+        var minutes = Math.Clamp(Math.Round(_settings.Current.SnoozeMinutes), 1, 30);
+        StatusMessage = $"已设置稍后提醒：{minutes:F0} 分钟后再次提醒";
+        LogService.Info($"稍后提醒：{minutes:F0} 分钟后");
+    }
+
+    [RelayCommand]
+    private void AddPresetReminder(string? key)
+    {
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            return;
+        }
+
+        var preset = ReminderDefinition.CreatePreset(key);
+        if (preset == null)
+        {
+            return;
+        }
+
+        var existing = _settings.Current.Reminders.FirstOrDefault(r => r.Id == preset.Id);
+        if (existing != null)
+        {
+            StatusMessage = $"已存在提醒：{existing.Name}，可直接在列表中修改";
+            return;
+        }
+
+        if (_settings.Current.Reminders.Count >= 20)
+        {
+            StatusMessage = "最多添加 20 条提醒";
+            return;
+        }
+
+        _settings.Current.Reminders.Add(preset);
+        Reminders.Add(new ReminderOptionViewModel(_settings, preset) { IsExpanded = true });
+        _settings.ApplyChange();
+        StatusMessage = $"已添加提醒：{preset.Name}（默认关闭，打开开关并设置间隔后生效）";
+    }
+
+    [RelayCommand]
+    private void TogglePacks()
+    {
+        PacksExpanded = !PacksExpanded;
+    }
+
+    [RelayCommand]
+    private void ClearStats()
+    {
+        var confirm = MessageBox.Show(
+            "确定清空所有专注与提醒统计吗？该操作不可恢复。",
+            "清空统计",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+        if (confirm != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        _statsService.ClearAll();
+        StatusMessage = "已清空专注与提醒统计";
+        LogService.Info("已清空统计");
+    }
+
+    [RelayCommand]
+    private void ResetPosition()
+    {
+        _resetPetPosition?.Invoke();
+        StatusMessage = "已将桌宠移回默认位置";
+    }
+
+    private void SetDockMode(DockMode mode)
+    {
+        var current = _settings.Current;
+        if (current.DockMode == mode)
+        {
+            return;
+        }
+
+        current.DockMode = mode;
+        _settings.ApplyChange();
+        NotifyDockProperties();
+        StatusMessage = mode == DockMode.Edge
+            ? "自动归位方式已切换为：贴屏幕边缘"
+            : HasSavedDockArea()
+                ? "自动归位方式已切换为：自选停靠区"
+                : "自动归位方式已切换为：自选停靠区（请先把桌宠拖到目标位置，再点击「以当前位置为停靠区」）";
+        LogService.Info($"自动归位方式切换为：{mode}");
+    }
+
+    private void NotifyDockProperties()
+    {
+        OnPropertyChanged(nameof(DockEdgeSelected));
+        OnPropertyChanged(nameof(DockCustomSelected));
+        OnPropertyChanged(nameof(IsCustomDockMode));
+        OnPropertyChanged(nameof(DockAreaStatus));
+    }
+
+    private bool HasSavedDockArea()
+    {
+        return _settings.Current.DockAreaX is double x && _settings.Current.DockAreaY is double y &&
+               !double.IsNaN(x) && !double.IsNaN(y) && !double.IsInfinity(x) && !double.IsInfinity(y);
+    }
+
+    private static bool IsDockAreaOnVirtualScreen(double x, double y)
+    {
+        var vLeft = SystemParameters.VirtualScreenLeft;
+        var vTop = SystemParameters.VirtualScreenTop;
+        var vRight = vLeft + SystemParameters.VirtualScreenWidth;
+        var vBottom = vTop + SystemParameters.VirtualScreenHeight;
+        return x >= vLeft + 24 && x <= vRight - 24 && y >= vTop + 24 && y <= vBottom - 24;
+    }
+
+    private string BuildDockAreaStatus()
+    {
+        if (!HasSavedDockArea())
+        {
+            return "尚未设置停靠区：先把桌宠拖到想要停留的位置，再点击下方按钮保存；未设置时不会自动归位。";
+        }
+
+        var x = _settings.Current.DockAreaX!.Value;
+        var y = _settings.Current.DockAreaY!.Value;
+        if (!IsDockAreaOnVirtualScreen(x, y))
+        {
+            return $"已保存的停靠区 ({x:F0}, {y:F0}) 不在当前屏幕范围内（可能更换了显示器），请重新设置。";
+        }
+
+        return $"当前停靠区：桌宠中心 ({x:F0}, {y:F0})。待机后会自动回到这里；开启自由活动时只在停靠区内小范围活动。";
+    }
+
+    [RelayCommand]
+    private void SetDockArea()
+    {
+        var point = _captureDockArea?.Invoke();
+        if (point is not Point center)
+        {
+            StatusMessage = "无法获取桌宠当前位置，请确认桌宠窗口已正常创建";
+            return;
+        }
+
+        var s = _settings.Current;
+        s.DockMode = DockMode.Custom;
+        s.DockAreaX = Math.Round(center.X, 1);
+        s.DockAreaY = Math.Round(center.Y, 1);
+        _settings.ApplyChange();
+        NotifyDockProperties();
+        StatusMessage = $"已保存自选停靠区：桌宠中心 ({center.X:F0}, {center.Y:F0})，待机后会自动回到这里";
+        LogService.Info($"设置自选停靠区：center=({center.X:F0}, {center.Y:F0})");
+    }
+
+    [RelayCommand]
+    private void ClearDockArea()
+    {
+        var s = _settings.Current;
+        s.DockAreaX = null;
+        s.DockAreaY = null;
+        _settings.ApplyChange();
+        NotifyDockProperties();
+        StatusMessage = "已清除自选停靠区，请重新拖到目标位置后设置";
+        LogService.Info("已清除自选停靠区");
+    }
+
+    [RelayCommand]
+    private void PreviewSound(SoundSlotViewModel? slot)
+    {
+        if (slot == null)
+        {
+            return;
+        }
+
+        _soundService.PreviewSlot(slot.Slot);
+        StatusMessage = $"试听：{slot.Title}";
+    }
+
+    [RelayCommand]
+    private void ImportSound(SoundSlotViewModel? slot)
+    {
+        if (slot == null)
+        {
+            return;
+        }
+
+        var path = _dialogs.PickAudioFile();
+        if (path == null)
+        {
+            return;
+        }
+
+        try
+        {
+            _soundService.Stop();
+            _soundService.Assets.Import(slot.Slot, path);
+            slot.Refresh();
+            StatusMessage = $"已导入{slot.Title}：{Path.GetFileName(path)}";
+            LogService.Info($"导入自定义音效：{slot.Title}，文件={Path.GetFileName(path)}");
+        }
+        catch (Exception ex)
+        {
+            ShowError("导入音频失败", ex);
+        }
+    }
+
+    [RelayCommand]
+    private void ResetSound(SoundSlotViewModel? slot)
+    {
+        if (slot == null)
+        {
+            return;
+        }
+
+        _soundService.Stop();
+        _soundService.Assets.Reset(slot.Slot);
+        slot.Refresh();
+        StatusMessage = $"已恢复默认：{slot.Title}";
+        LogService.Info($"恢复默认音效：{slot.Title}");
+    }
+
+    public void CaptureHotkey(HotkeyOptionViewModel item, Key key, ModifierKeys modifiers)
+    {
+        if (!HotkeyService.TryBuildGesture(modifiers, key, out var gesture))
+        {
+            StatusMessage = "快捷键需至少包含 Ctrl / Alt / Shift / Win 之一，且不支持该按键";
+            return;
+        }
+
+        item.SetGesture(gesture, true);
+    }
+
+    [RelayCommand]
+    private void ClearHotkey(HotkeyOptionViewModel? item)
+    {
+        if (item == null)
+        {
+            return;
+        }
+
+        item.SetGesture("", false);
+    }
+
+    [RelayCommand]
+    private void ExportCustomPet(string? id)
+    {
+        if (string.IsNullOrEmpty(id))
+        {
+            return;
+        }
+
+        var pet = _library.Pets.FirstOrDefault(p => p.Id == id && p.Group == "自定义");
+        if (pet == null)
+        {
+            StatusMessage = "只能导出单独导入的自定义形象";
+            return;
+        }
+
+        var path = _dialogs.SaveZipFile($"{SanitizeFileName(pet.Name)}-PetPack.zip");
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return;
+        }
+
+        try
+        {
+            var result = _exportService.ExportCustomPet(id, path);
+            StatusMessage = $"已导出素材包：{result.Name}（含 {result.ReactionCount} 个动作）";
+            LogService.Info($"导出自定义形象：id={id}，zip={path}，动作={result.ReactionCount}");
+            MessageBox.Show($"素材包已导出到：\n{path}\n\n可在任意电脑的「素材」页重新导入。", "导出素材包", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            ShowError("导出素材包失败", ex);
+        }
+    }
+
+    [RelayCommand]
+    private void ExportCustomReaction(string? id)
+    {
+        if (string.IsNullOrEmpty(id))
+        {
+            return;
+        }
+
+        var pet = _library.Pets.FirstOrDefault(p => p.Id == _selectedPetId) ?? _library.Pets.FirstOrDefault();
+        var reaction = pet?.Reactions.FirstOrDefault(r => r.Id == id);
+        if (reaction == null || !IsCustomReactionId(reaction.Id))
+        {
+            StatusMessage = "只能导出单独导入的自定义动作";
+            return;
+        }
+
+        var path = _dialogs.SaveZipFile($"{SanitizeFileName(reaction.Name)}-Action.zip");
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return;
+        }
+
+        try
+        {
+            var result = _exportService.ExportCustomReaction(id, path);
+            StatusMessage = $"已导出动作素材包：{result.Name}";
+            LogService.Info($"导出自定义动作：id={id}，zip={path}");
+            MessageBox.Show($"动作素材包已导出到：\n{path}\n\n若目标是内置 / 素材包形象，导入时需电脑上已有同一形象；若目标是自定义形象，导出包会附带其基础帧。", "导出动作", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            ShowError("导出动作失败", ex);
+        }
+    }
+
+    [RelayCommand]
+    private void CheckAssets()
+    {
+        AssetCheckReport report;
+        try
+        {
+            report = _checkService.Check();
+        }
+        catch (Exception ex)
+        {
+            ShowError("检查素材失败", ex);
+            return;
+        }
+
+        var sb = new StringBuilder();
+        if (report.Issues.Count == 0)
+        {
+            sb.AppendLine("未发现损坏或缺帧的素材。");
+        }
+        else
+        {
+            sb.AppendLine($"发现 {report.Issues.Count} 个问题：");
+            foreach (var issue in report.Issues.Take(12))
+            {
+                sb.AppendLine($"· {issue.Location}：{issue.Message}");
+            }
+
+            if (report.Issues.Count > 12)
+            {
+                sb.AppendLine($"… 其余 {report.Issues.Count - 12} 项详见运行日志");
+            }
+        }
+
+        sb.AppendLine($"缓存占用：{FormatSize(report.CacheBytes)}");
+        LogService.Info($"素材检查：问题={report.Issues.Count}，可清理目录={report.DeletableCount}，缓存={FormatSize(report.CacheBytes)}");
+
+        if (!report.HasCleanable)
+        {
+            MessageBox.Show(sb.ToString(), "检查素材", MessageBoxButton.OK, MessageBoxImage.Information);
+            StatusMessage = report.Issues.Count == 0 ? "素材检查通过" : $"素材检查发现 {report.Issues.Count} 个问题（无自动清理项）";
+            return;
+        }
+
+        sb.AppendLine();
+        sb.AppendLine("是否清理损坏 / 孤立的素材目录并清空缓存？（不会删除正常的素材包、自定义形象与动作）");
+        var confirm = MessageBox.Show(sb.ToString(), "检查素材", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        if (confirm != MessageBoxResult.Yes)
+        {
+            StatusMessage = "已取消清理素材";
+            return;
+        }
+
+        var deleted = _checkService.Clean(report);
+        _manager.Initialize();
+        _settings.ApplyChange();
+        RebuildCollections();
+        _onAssetsChanged?.Invoke();
+        StatusMessage = $"已清理 {deleted} 个无效目录并清空缓存";
+        LogService.Info($"素材清理完成：删除目录={deleted}");
+    }
+
+    private static bool IsCustomReactionId(string id)
+    {
+        return id.StartsWith("custom-react-", StringComparison.Ordinal) ||
+               id.StartsWith("custom.", StringComparison.Ordinal);
+    }
+
+    private static string SanitizeFileName(string name)
+    {
+        var invalid = Path.GetInvalidFileNameChars();
+        var cleaned = string.Concat(name.Select(ch => invalid.Contains(ch) ? '_' : ch)).Trim();
+        return string.IsNullOrEmpty(cleaned) ? "DesktopPet" : cleaned;
+    }
+
+    private static string FormatSize(long bytes)
+    {
+        if (bytes < 1024)
+        {
+            return $"{bytes} B";
+        }
+
+        if (bytes < 1024 * 1024)
+        {
+            return $"{bytes / 1024.0:F1} KB";
+        }
+
+        return $"{bytes / (1024.0 * 1024.0):F1} MB";
     }
 
     [RelayCommand]
@@ -813,6 +1651,72 @@ public partial class SettingsViewModel : ObservableObject
         ImportPetFromPath(path);
     }
 
+    [RelayCommand]
+    private void ImportPets()
+    {
+        var paths = _dialogs.PickImageFiles();
+        if (paths == null || paths.Length == 0)
+        {
+            return;
+        }
+
+        ImportPetsFromPaths(paths);
+    }
+
+    public bool ImportPetsFromPaths(IEnumerable<string> paths)
+    {
+        var ok = 0;
+        var failed = 0;
+        string? firstId = null;
+        foreach (var path in paths)
+        {
+            if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+            {
+                failed++;
+                continue;
+            }
+
+            try
+            {
+                var id = _manager.ImportPet(path);
+                firstId ??= id;
+                ok++;
+            }
+            catch (Exception ex)
+            {
+                failed++;
+                LogService.Warn($"批量导入形象失败：文件={Path.GetFileName(path)}，原因={ex.Message}");
+            }
+        }
+
+        if (ok == 0)
+        {
+            StatusMessage = failed > 0 ? $"批量导入失败：{failed} 个文件无法导入（详见日志）" : "没有可导入的文件";
+            if (failed > 0)
+            {
+                MessageBox.Show("选中的文件都无法作为自定义形象导入，请确认是有效的 PNG / JPG / BMP / GIF 图片。", "批量导入形象", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+
+            return false;
+        }
+
+        if (firstId != null)
+        {
+            _selectedPetId = firstId;
+            _settings.Current.SelectedPetId = firstId;
+            OnPropertyChanged(nameof(SelectedPetId));
+        }
+
+        _settings.ApplyChange();
+        RebuildCollections();
+        _onAssetsChanged?.Invoke();
+        StatusMessage = failed == 0
+            ? $"已批量导入 {ok} 个自定义形象"
+            : $"已导入 {ok} 个自定义形象，{failed} 个失败（详见日志）";
+        LogService.Info($"批量导入自定义形象：成功={ok}，失败={failed}");
+        return true;
+    }
+
     public bool ImportPetFromPath(string path)
     {
         try
@@ -906,7 +1810,7 @@ public partial class SettingsViewModel : ObservableObject
             return;
         }
 
-        var isCustom = id.StartsWith("custom.", StringComparison.Ordinal);
+        var isCustom = IsCustomReactionId(id);
         _manager.RemoveReaction(id);
         _settings.ApplyChange();
         RebuildCollections();
@@ -1062,6 +1966,8 @@ public partial class SettingsViewModel : ObservableObject
             var result = _backupService.Restore(path);
             _settings.Load();
             _manager.Initialize();
+            _soundService.Stop();
+            _statsService.Reload();
             SyncFromSettings();
             RebuildCollections();
             _settings.ApplyChange();
@@ -1083,6 +1989,7 @@ public partial class SettingsViewModel : ObservableObject
         WanderSpeed = s.WanderSpeed;
         DisplayHeight = s.DisplayHeight;
         Fps = s.Fps;
+        GpuAccelerationEnabled = s.GpuAccelerationEnabled;
         SoundEnabled = s.SoundEnabled;
         ParticlesEnabled = s.ParticlesEnabled;
         ParticleAmount = s.ParticleAmount;
@@ -1098,6 +2005,16 @@ public partial class SettingsViewModel : ObservableObject
         BubbleSeconds = s.BubbleSeconds;
         ImportSuccessBubbleEnabled = s.ImportSuccessBubbleEnabled;
         ImportSuccessText = s.ImportSuccessText;
+        RememberPosition = s.RememberPosition;
+        LookFollowEnabled = s.LookFollowEnabled;
+        EdgeActionEnabled = s.EdgeActionEnabled;
+        StatsEnabled = s.StatsEnabled;
+        RemindersMuted = s.RemindersMuted;
+        TrayNotifyWhenHidden = s.TrayNotifyWhenHidden;
+        SnoozeMinutes = s.SnoozeMinutes;
+        QuietHoursEnabled = s.QuietHoursEnabled;
+        QuietStart = s.QuietStart;
+        QuietEnd = s.QuietEnd;
         AutoStart = _autoStartService.IsEnabled();
 
         Reminders.Clear();
@@ -1111,7 +2028,20 @@ public partial class SettingsViewModel : ObservableObject
             option.SyncFromSettings();
         }
 
+        foreach (var slot in SoundSlots)
+        {
+            slot.SyncFromSettings();
+        }
+
+        foreach (var hotkey in Hotkeys)
+        {
+            hotkey.SyncFromSettings();
+        }
+
+        _reloadHotkeys?.Invoke();
+        NotifyDockProperties();
         Pomodoro.SyncFromSettings();
+        RefreshStats();
 
         var current = _library.Pets.FirstOrDefault(p => p.Id == s.SelectedPetId) ?? _library.Pets.FirstOrDefault();
         _selectedPetId = current?.Id ?? s.SelectedPetId;

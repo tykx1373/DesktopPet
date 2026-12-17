@@ -53,6 +53,7 @@ public partial class PetWindow : Window
     private readonly Stopwatch _particleClock = Stopwatch.StartNew();
     private PetViewModel? _viewModel;
     private SettingsViewModel? _settingsViewModel;
+    private SettingsService? _settings;
     private WanderService? _wander;
     private IntPtr _hwnd;
     private double _lastParticleTick;
@@ -68,6 +69,9 @@ public partial class PetWindow : Window
     private bool _handlingDrop;
 
     public bool IsContextMenuOpen => PetMenuPopup.IsOpen;
+
+    /// <summary>锁定后桌宠窗口进入鼠标穿透状态，只能从托盘菜单或全局快捷键解除。</summary>
+    public bool IsLocked { get; private set; }
 
     /// <summary>点击右键菜单「番茄钟…」时调用（由 App 打开独立番茄钟窗口）。</summary>
     public Action? PomodoroRequested { get; set; }
@@ -135,7 +139,8 @@ public partial class PetWindow : Window
         PetViewModel viewModel,
         SettingsViewModel settingsViewModel,
         WanderService wander,
-        ParticleAssetService particleAssets)
+        ParticleAssetService particleAssets,
+        SettingsService settings)
     {
         if (_viewModel != null)
         {
@@ -144,8 +149,10 @@ public partial class PetWindow : Window
 
         _viewModel = viewModel;
         _settingsViewModel = settingsViewModel;
+        _settings = settings;
         _wander = wander;
         _viewModel.ParticleRequested += OnParticleRequested;
+        _viewModel.CursorRelativeProvider = GetCursorRelativeToPet;
         ParticleLayer.AttachAssets(particleAssets);
 
         DataContext = _viewModel;
@@ -255,9 +262,118 @@ public partial class PetWindow : Window
 
     private void PositionInitially(double size)
     {
+        if (_settings != null && _settings.Current.RememberPosition &&
+            _settings.Current.WindowLeft is double savedLeft &&
+            _settings.Current.WindowTop is double savedTop &&
+            IsOnVirtualScreen(savedLeft, savedTop, size))
+        {
+            Left = savedLeft;
+            Top = savedTop;
+            return;
+        }
+
+        PlaceDefaultPosition(size);
+    }
+
+    private static bool IsOnVirtualScreen(double left, double top, double size)
+    {
+        var virtualLeft = SystemParameters.VirtualScreenLeft;
+        var virtualTop = SystemParameters.VirtualScreenTop;
+        var virtualRight = virtualLeft + SystemParameters.VirtualScreenWidth;
+        var virtualBottom = virtualTop + SystemParameters.VirtualScreenHeight;
+        var centerX = left + size / 2.0;
+        var centerY = top + size / 2.0;
+        return centerX >= virtualLeft + 24 && centerX <= virtualRight - 24 &&
+               centerY >= virtualTop + 24 && centerY <= virtualBottom - 24;
+    }
+
+    private void PlaceDefaultPosition(double size)
+    {
         var area = SystemParameters.WorkArea;
         Left = Math.Max(area.Left, area.Right - size - 20);
         Top = Math.Max(area.Top, area.Bottom - size - 20);
+    }
+
+    /// <summary>记录当前窗口位置到设置（仅在开启「记住上次位置」时）。</summary>
+    public void SaveWindowPosition()
+    {
+        if (_settings == null || !_settings.Current.RememberPosition)
+        {
+            return;
+        }
+
+        if (double.IsNaN(Left) || double.IsNaN(Top))
+        {
+            return;
+        }
+
+        var current = _settings.Current;
+        if (current.WindowLeft is double oldLeft && current.WindowTop is double oldTop &&
+            Math.Abs(oldLeft - Left) < 0.5 && Math.Abs(oldTop - Top) < 0.5)
+        {
+            return;
+        }
+
+        current.WindowLeft = Left;
+        current.WindowTop = Top;
+        _settings.ApplyChange();
+    }
+
+    public void ResetToDefaultPosition()
+    {
+        var size = _windowSizeApplied > 0 ? _windowSizeApplied : ActualWidth;
+        PlaceDefaultPosition(size);
+        SaveWindowPosition();
+    }
+
+    /// <summary>取当前桌宠窗口中心（虚拟屏幕 DIP 坐标），用于保存自选停靠区。</summary>
+    public Point? GetPetCenterDip()
+    {
+        if (double.IsNaN(Left) || double.IsNaN(Top))
+        {
+            return null;
+        }
+
+        var width = _windowSizeApplied > 0 ? _windowSizeApplied : ActualWidth > 0 ? ActualWidth : Width;
+        var height = _windowSizeApplied > 0 ? _windowSizeApplied : ActualHeight > 0 ? ActualHeight : Height;
+        if (double.IsNaN(width) || double.IsNaN(height) || width <= 0 || height <= 0)
+        {
+            return null;
+        }
+
+        return new Point(Left + width / 2.0, Top + height / 2.0);
+    }
+
+    public void SetLocked(bool locked)
+    {
+        if (IsLocked == locked)
+        {
+            return;
+        }
+
+        IsLocked = locked;
+        if (locked)
+        {
+            PetMenuPopup.IsOpen = false;
+            if (_leftPressed || _dragging)
+            {
+                _leftPressed = false;
+                _dragging = false;
+                PetImage.Cursor = Cursors.Hand;
+                if (PetImage.IsMouseCaptured)
+                {
+                    PetImage.ReleaseMouseCapture();
+                }
+
+                _viewModel?.SetDragging(false);
+                _wander?.OnDragEnd();
+                SaveWindowPosition();
+            }
+
+            _viewModel?.SetPointerOver(false);
+        }
+
+        UpdateClickThrough();
     }
 
     private void OnPetWindowSizeChanged(object? sender, SizeChangedEventArgs e)
@@ -278,6 +394,7 @@ public partial class PetWindow : Window
         Left -= delta / 2.0;
         Top -= delta / 2.0;
         _windowSizeApplied = newSize;
+        SaveWindowPosition();
     }
 
     private void OnWindowKeyDown(object sender, KeyEventArgs e)
@@ -292,6 +409,11 @@ public partial class PetWindow : Window
     private void OnPetMouseRightButtonUp(object sender, MouseButtonEventArgs e)
     {
         e.Handled = true;
+
+        if (IsLocked)
+        {
+            return;
+        }
 
         if (PetMenuPopup.IsOpen)
         {
@@ -395,7 +517,7 @@ public partial class PetWindow : Window
 
     private void OnPetMouseWheel(object sender, MouseWheelEventArgs e)
     {
-        if (_settingsViewModel == null || PetMenuPopup.IsOpen)
+        if (IsLocked || _settingsViewModel == null || PetMenuPopup.IsOpen)
         {
             return;
         }
@@ -413,6 +535,11 @@ public partial class PetWindow : Window
 
     private void OnPetMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
+        if (IsLocked)
+        {
+            return;
+        }
+
         if (PetMenuPopup.IsOpen)
         {
             PetMenuPopup.IsOpen = false;
@@ -474,6 +601,7 @@ public partial class PetWindow : Window
         _viewModel?.SetDragging(false);
         _wander?.OnDragEnd();
         _viewModel?.TriggerImpact();
+        SaveWindowPosition();
     }
 
     private void OnPetMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
@@ -538,6 +666,14 @@ public partial class PetWindow : Window
         return new Point(position.X / dpi.DpiScaleX, position.Y / dpi.DpiScaleY);
     }
 
+    private Point GetCursorRelativeToPet()
+    {
+        var cursor = GetCursorDip();
+        var centerX = Left + ActualWidth / 2.0;
+        var centerY = Top + ActualHeight / 2.0;
+        return new Point(cursor.X - centerX, cursor.Y - centerY);
+    }
+
     private void ClampToScreen(ref double left, ref double top)
     {
         var virtualLeft = SystemParameters.VirtualScreenLeft;
@@ -563,6 +699,13 @@ public partial class PetWindow : Window
         }
 
         if (!IsVisible)
+        {
+            _viewModel.SetPointerOver(false);
+            SetClickThrough(true);
+            return;
+        }
+
+        if (IsLocked)
         {
             _viewModel.SetPointerOver(false);
             SetClickThrough(true);

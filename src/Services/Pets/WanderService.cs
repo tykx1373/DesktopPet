@@ -1,12 +1,16 @@
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Threading;
+using DesktopPet.Models;
 
 namespace DesktopPet.Services;
 
 public sealed class WanderService
 {
     private const double DockMargin = 8.0;
+    private const double CustomDockWanderX = 36.0;
+    private const double CustomDockWanderY = 26.0;
+    private const double CustomDockTolerance = 52.0;
 
     private readonly Window _window;
     private readonly SettingsService _settings;
@@ -25,6 +29,9 @@ public sealed class WanderService
     public bool IsMovingNow { get; private set; }
 
     public double Direction { get; private set; } = 1.0;
+
+    /// <summary>当前是否贴近屏幕工作区边缘（供贴边动作判断）。</summary>
+    public bool IsNearEdgeNow => IsNearEdge();
 
     public Func<bool>? AdditionalPause { get; set; }
 
@@ -123,14 +130,14 @@ public sealed class WanderService
         var dockEnabled = _settings.Current.AutoDockEnabled;
         if (!_hasTarget)
         {
-            if (dockEnabled && !IsNearEdge())
+            if (dockEnabled && !IsAtDockArea())
             {
                 _idleTime += dt;
                 var delay = Math.Clamp(_settings.Current.AutoDockDelaySeconds > 0 ? _settings.Current.AutoDockDelaySeconds : 10.0, 3.0, 120.0);
-                if (_idleTime >= delay)
+                if (_idleTime >= delay && TryGetDockTarget(nearest: true, out var dockTarget))
                 {
                     _idleTime = 0;
-                    _target = PickEdgeTarget(nearest: true);
+                    _target = dockTarget;
                     _hasTarget = true;
                     _isDocking = true;
                 }
@@ -189,9 +196,9 @@ public sealed class WanderService
 
     private void PickTarget()
     {
-        if (_settings.Current.AutoDockEnabled)
+        if (_settings.Current.AutoDockEnabled && TryGetDockTarget(nearest: false, out var dockTarget))
         {
-            _target = PickEdgeTarget(nearest: false);
+            _target = dockTarget;
             _hasTarget = true;
             return;
         }
@@ -299,6 +306,96 @@ public sealed class WanderService
             || curCenterX >= area.Right - petHalf - DockMargin - tolerance
             || curCenterY <= area.Top + petHalf + DockMargin + tolerance
             || curCenterY >= area.Bottom - petHalf - DockMargin - tolerance;
+    }
+
+    /// <summary>当前是否位于选定的停靠位置（贴边模式判断边缘，自选模式判断停靠区）。</summary>
+    private bool IsAtDockArea()
+    {
+        if (_settings.Current.DockMode == DockMode.Custom)
+        {
+            // 自选停靠区未设置或已失效（如更换显示器）时不强制归位
+            if (!TryGetCustomDockCenter(out var dockX, out var dockY))
+            {
+                return true;
+            }
+
+            var curCenterX = _window.Left + _window.Width / 2.0;
+            var curCenterY = _window.Top + _window.Height / 2.0;
+            return Math.Abs(curCenterX - dockX) <= CustomDockTolerance &&
+                   Math.Abs(curCenterY - dockY) <= CustomDockTolerance;
+        }
+
+        return IsNearEdge();
+    }
+
+    private bool TryGetCustomDockCenter(out double centerX, out double centerY)
+    {
+        centerX = 0;
+        centerY = 0;
+        if (_settings.Current.DockMode != DockMode.Custom)
+        {
+            return false;
+        }
+
+        if (_settings.Current.DockAreaX is not double x || _settings.Current.DockAreaY is not double y ||
+            double.IsNaN(x) || double.IsNaN(y) || double.IsInfinity(x) || double.IsInfinity(y))
+        {
+            return false;
+        }
+
+        var vLeft = SystemParameters.VirtualScreenLeft;
+        var vTop = SystemParameters.VirtualScreenTop;
+        var vRight = vLeft + SystemParameters.VirtualScreenWidth;
+        var vBottom = vTop + SystemParameters.VirtualScreenHeight;
+        if (x < vLeft + 24 || x > vRight - 24 || y < vTop + 24 || y > vBottom - 24)
+        {
+            return false;
+        }
+
+        centerX = x;
+        centerY = y;
+        return true;
+    }
+
+    /// <summary>按当前归位模式取目标位置；自选模式未设置有效停靠区时返回 false（回退为原地自由活动）。</summary>
+    private bool TryGetDockTarget(bool nearest, out Point target)
+    {
+        if (_settings.Current.DockMode == DockMode.Custom)
+        {
+            target = default;
+            if (!TryGetCustomDockCenter(out var dockX, out var dockY))
+            {
+                return false;
+            }
+
+            var targetCenterX = dockX;
+            var targetCenterY = dockY;
+            if (!nearest)
+            {
+                targetCenterX += (_random.NextDouble() * 2 - 1) * CustomDockWanderX;
+                targetCenterY += (_random.NextDouble() * 2 - 1) * CustomDockWanderY;
+            }
+
+            var petHalf = _settings.Current.DisplayHeight / 2.0 + DockMargin;
+            var vLeft = SystemParameters.VirtualScreenLeft;
+            var vTop = SystemParameters.VirtualScreenTop;
+            var vRight = vLeft + SystemParameters.VirtualScreenWidth;
+            var vBottom = vTop + SystemParameters.VirtualScreenHeight;
+            var minX = vLeft + petHalf;
+            var maxX = Math.Max(minX, vRight - petHalf);
+            var minY = vTop + petHalf;
+            var maxY = Math.Max(minY, vBottom - petHalf);
+            targetCenterX = Math.Clamp(targetCenterX, minX, maxX);
+            targetCenterY = Math.Clamp(targetCenterY, minY, maxY);
+
+            target = new Point(
+                targetCenterX - _window.Width / 2.0,
+                targetCenterY - _window.Height / 2.0);
+            return true;
+        }
+
+        target = PickEdgeTarget(nearest);
+        return true;
     }
 
 }

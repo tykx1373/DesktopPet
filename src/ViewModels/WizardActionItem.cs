@@ -27,4 +27,7 @@ public partial class WizardActionItem : ObservableObject
 
     [ObservableProperty]
     private bool _holdLastFrame;
+
+    [ObservableProperty]
+    private bool _isEdgeAction;
 }

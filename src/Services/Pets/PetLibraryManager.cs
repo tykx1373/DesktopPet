@@ -82,7 +82,8 @@ public sealed class PetLibraryManager
 
     public void RemoveReaction(string id)
     {
-        if (id.StartsWith("custom.", StringComparison.Ordinal))
+        if (id.StartsWith("custom-react-", StringComparison.Ordinal) ||
+            id.StartsWith("custom.", StringComparison.Ordinal))
         {
             DeleteCustomReaction(id);
             return;

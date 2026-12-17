@@ -66,6 +66,7 @@ public sealed class AdvancedPackBuilder
             }
 
             var reactions = new List<PackReaction>();
+            string? edgeReactionId = null;
             var index = 0;
             foreach (var item in request.Reactions)
             {
@@ -121,6 +122,11 @@ public sealed class AdvancedPackBuilder
                     reaction.Sound = $"audio/{petId}-{reactionKey}.wav";
                 }
 
+                if (item.IsEdgeAction && edgeReactionId == null)
+                {
+                    edgeReactionId = reaction.Id;
+                }
+
                 reactions.Add(reaction);
             }
 
@@ -140,6 +146,7 @@ public sealed class AdvancedPackBuilder
                         Name = name,
                         Group = "高级导入",
                         FramesDir = $"pets/{petId}/frames",
+                        EdgeReaction = edgeReactionId ?? "",
                         LookDir = lookDir,
                         BlinkLowDir = blinkLowDir,
                         BlinkHighDir = blinkHighDir,

@@ -196,6 +196,12 @@ public partial class AdvancedImportWindow : FluentWindow
             return;
         }
 
+        if (_actions.Count(a => a.IsEdgeAction) > 1)
+        {
+            ShowError("贴边动作最多只能选择一个");
+            return;
+        }
+
         var reactions = new List<AdvancedReactionRequest>();
         foreach (var item in _actions)
         {
@@ -226,6 +232,7 @@ public partial class AdvancedImportWindow : FluentWindow
                 Fps = fps,
                 SoundPath = string.IsNullOrWhiteSpace(item.SoundPath) ? null : item.SoundPath,
                 HoldLastFrame = item.HoldLastFrame,
+                IsEdgeAction = item.IsEdgeAction,
             });
         }
 

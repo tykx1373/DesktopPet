@@ -1,14 +1,28 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DesktopPet.Services;
 
 namespace DesktopPet.ViewModels;
 
-/// <summary>提醒页番茄钟卡片的视图模型：倒计时显示、阶段文案与控制命令。</summary>
+public sealed class FocusBarViewModel
+{
+    public string Label { get; init; } = "";
+
+    public double Height { get; init; } = 3;
+
+    public string ValueText { get; init; } = "";
+
+    public string Tooltip { get; init; } = "";
+}
+
+/// <summary>番茄钟窗口的视图模型：倒计时显示、阶段文案、控制命令与专注统计。</summary>
 public partial class PomodoroViewModel : ObservableObject
 {
     private readonly SettingsService _settings;
     private readonly PomodoroService _service;
+    private readonly StatsService _statsService;
 
     [ObservableProperty]
     private string _timeText = "25:00";
@@ -43,10 +57,19 @@ public partial class PomodoroViewModel : ObservableObject
     [ObservableProperty]
     private bool _soundEnabled;
 
-    public PomodoroViewModel(SettingsService settings, PomodoroService service)
+    [ObservableProperty]
+    private string _todayFocusSummary = "今日专注 0 轮 · 0 分钟";
+
+    [ObservableProperty]
+    private string _weekFocusSummary = "近 7 天 0 轮 · 0 分钟 · 连续专注 0 天";
+
+    public ObservableCollection<FocusBarViewModel> WeekBars { get; } = [];
+
+    public PomodoroViewModel(SettingsService settings, PomodoroService service, StatsService statsService)
     {
         _settings = settings;
         _service = service;
+        _statsService = statsService;
         var pomodoro = settings.Current.Pomodoro;
         _focusMinutes = pomodoro.FocusMinutes;
         _breakMinutes = pomodoro.BreakMinutes;
@@ -57,7 +80,49 @@ public partial class PomodoroViewModel : ObservableObject
 
         _service.StateChanged += Refresh;
         _service.Tick += UpdateTime;
+        _statsService.Changed += RefreshStats;
         Refresh();
+        RefreshStats();
+    }
+
+    public void RefreshStats()
+    {
+        if (!_settings.Current.StatsEnabled)
+        {
+            TodayFocusSummary = "统计已关闭（在「提醒」页可重新开启）";
+            WeekFocusSummary = "统计已关闭，暂不记录专注与提醒数据";
+        }
+        else
+        {
+            TodayFocusSummary = $"今日专注 {_statsService.TodayFocusRounds} 轮 · {_statsService.TodayFocusMinutes} 分钟";
+            var totals = _statsService.GetFocusTotals(7);
+            WeekFocusSummary = $"近 7 天 {totals.Rounds} 轮 · {totals.Minutes} 分钟 · 连续专注 {_statsService.GetFocusStreakDays()} 天";
+        }
+
+        var days = _statsService.GetRecentFocusDays(7);
+        var maxMinutes = Math.Max(1, days.Max(d => d.Minutes));
+        WeekBars.Clear();
+        foreach (var day in days)
+        {
+            var height = day.Minutes <= 0 ? 3.0 : Math.Max(6.0, 56.0 * day.Minutes / maxMinutes);
+            var weekday = day.Date.DayOfWeek switch
+            {
+                DayOfWeek.Monday => "一",
+                DayOfWeek.Tuesday => "二",
+                DayOfWeek.Wednesday => "三",
+                DayOfWeek.Thursday => "四",
+                DayOfWeek.Friday => "五",
+                DayOfWeek.Saturday => "六",
+                _ => "日",
+            };
+            WeekBars.Add(new FocusBarViewModel
+            {
+                Label = weekday,
+                Height = Math.Round(height, 1),
+                ValueText = day.Minutes > 0 ? day.Minutes.ToString(CultureInfo.InvariantCulture) : "",
+                Tooltip = $"{day.Date:MM-dd}：{day.Rounds} 轮 · {day.Minutes} 分钟",
+            });
+        }
     }
 
     public void SyncFromSettings()

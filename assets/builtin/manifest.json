@@ -2,7 +2,7 @@
   "format": 1,
   "id": "builtin-naiwa",
   "name": "奶蛙（内置）",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "author": "tykx1373",
   "description": "内置 dot 画风奶蛙形象、点击动作、眨眼与大笑动画；抱臂 / 招手等日常姿势合并为一个奶蛙形象，含笑声的原版单独保留并标注「含音效」",
   "pets": [
@@ -11,6 +11,7 @@
       "name": "奶蛙",
       "group": "奶蛙",
       "framesDir": "pets/naiwa",
+      "edgeReaction": "naiwa.sit",
       "reactions": [
         {
           "id": "naiwa.shy",

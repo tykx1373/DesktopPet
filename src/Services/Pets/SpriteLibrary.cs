@@ -46,11 +46,6 @@ public sealed class SpriteLibrary
             foreach (var packPet in manifest.Pets)
             {
                 var petId = string.IsNullOrWhiteSpace(packPet.Id) ? "pack-pet-" + Guid.NewGuid().ToString("N")[..8] : packPet.Id;
-                if (!seenPetIds.Add(petId))
-                {
-                    continue;
-                }
-
                 var frames = LoadFramesFromPackDir(packDir, packPet.FramesDir);
                 List<SpriteFrame>? lookFrames = LoadOptionalFrames(packDir, packPet.LookDir);
                 var blinkLow = LoadOptionalFrames(packDir, packPet.BlinkLowDir);
@@ -59,11 +54,6 @@ public sealed class SpriteLibrary
                 if (frames.Count == 0 && lookFrames is { Count: > 0 })
                 {
                     frames = [lookFrames[0]];
-                }
-
-                if (frames.Count == 0)
-                {
-                    continue;
                 }
 
                 var petResourceDir = string.IsNullOrWhiteSpace(packPet.FramesDir) ? packDir : ResolvePackPath(packDir, packPet.FramesDir);
@@ -151,11 +141,41 @@ public sealed class SpriteLibrary
 
                 foreach (var (reaction, targetPetId) in customReactions)
                 {
-                    if (targetPetId == petId)
+                    if (targetPetId == petId && reactions.All(r => r.Id != reaction.Id))
                     {
                         reactions.Add(reaction);
                     }
                 }
+
+                var existing = Pets.FirstOrDefault(p => p.Id == petId);
+                if (existing != null)
+                {
+                    // 同 ID 的补充素材包（如单独导出的动作包）：把新的点击动作合并到已有形象
+                    foreach (var reaction in reactions)
+                    {
+                        if (!removed.Contains(reaction.Id) && existing.Reactions.All(r => r.Id != reaction.Id))
+                        {
+                            existing.Reactions.Add(reaction);
+                        }
+                    }
+
+                    continue;
+                }
+
+                if (frames.Count == 0)
+                {
+                    continue;
+                }
+
+                if (!seenPetIds.Add(petId))
+                {
+                    continue;
+                }
+
+                var edgeReactionId = !string.IsNullOrWhiteSpace(packPet.EdgeReaction) &&
+                                     reactions.Any(r => r.Id == packPet.EdgeReaction.Trim())
+                    ? packPet.EdgeReaction.Trim()
+                    : null;
 
                 Pets.Add(new PetDefinition
                 {
@@ -165,6 +185,7 @@ public sealed class SpriteLibrary
                     Badge = string.IsNullOrWhiteSpace(packPet.Badge) ? null : packPet.Badge.Trim(),
                     IdleFrames = frames,
                     Reactions = reactions,
+                    EdgeReactionId = edgeReactionId,
                     LookFrames = lookFrames,
                     BlinkFramesLow = blinkLow,
                     BlinkFramesHigh = blinkHigh,
@@ -177,6 +198,11 @@ public sealed class SpriteLibrary
         // 用户单独导入的自定义形象
         foreach (var (meta, dir) in _customAssets.LoadPetMetas())
         {
+            if (!seenPetIds.Add(meta.Id))
+            {
+                continue;
+            }
+
             var frames = LoadFramesFromDirectory(dir);
             if (frames.Count == 0)
             {
@@ -188,7 +214,7 @@ public sealed class SpriteLibrary
             AddReaction(reactions, removed, new ReactionDefinition($"{meta.Id}.wobble", "摇头晃脑", ReactionEffect.Wobble, 1.3));
             foreach (var (reaction, targetPetId) in customReactions)
             {
-                if (targetPetId == meta.Id)
+                if (targetPetId == meta.Id && reactions.All(r => r.Id != reaction.Id))
                 {
                     reactions.Add(reaction);
                 }

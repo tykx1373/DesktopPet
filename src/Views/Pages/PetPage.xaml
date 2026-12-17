@@ -4,12 +4,6 @@
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
-        <Style x:Key="SectionLabelStyle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
-            <Setter Property="Margin" Value="2,16,2,6" />
-        </Style>
         <Style x:Key="PetTileButtonStyle" TargetType="Button">
             <Setter Property="Background" Value="#14FFFFFF" />
             <Setter Property="BorderBrush" Value="#22FFFFFF" />
@@ -50,18 +44,15 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="28,4,28,20">
             <TextBlock Text="桌宠" Style="{StaticResource PageTitleStyle}" />
-            <TextBlock Text="选择形象，并控制桌宠在桌面上的活动方式与自动化表现"
+            <TextBlock Text="选择形象，并控制它在桌面上的移动、归位与自动行为"
                        Style="{StaticResource PageSubtitleStyle}" />
 
             <TextBlock Text="形象" Style="{StaticResource SectionLabelStyle}" />
-            <ui:Card Padding="14" Margin="0,2,0,0">
+            <ui:Card Style="{StaticResource SectionCardStyle}">
                 <StackPanel>
-                    <StackPanel>
-                        <TextBlock Text="当前形象" Style="{StaticResource CardTitleStyle}" />
-                        <TextBlock Text="点击切换已导入的形象，右键桌宠或托盘菜单里也能随时切换"
-                                   Style="{StaticResource HintTextStyle}" />
-                    </StackPanel>
-                    <ItemsControl ItemsSource="{Binding Pets}" Margin="0,6,0,0">
+                    <TextBlock Text="当前形象" Style="{StaticResource CardTitleStyle}" />
+                    <TextBlock Text="点击切换已导入的形象，右键桌宠或托盘菜单里也能随时切换" Style="{StaticResource HintTextStyle}" />
+                    <ItemsControl ItemsSource="{Binding Pets}" Margin="0,8,0,0">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <WrapPanel />
@@ -126,8 +117,8 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <TextBlock Text="还没有可用形象，请到「素材」页导入素材包（.zip），或导入单个图片 / GIF 作为自定义形象。"
-                               Margin="4,8,4,4"
+                    <TextBlock Text="还没有可用形象，请到「素材」页导入素材包（.zip），或导入图片 / GIF 作为自定义形象。"
+                               Margin="4,8,4,0"
                                FontSize="12"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                TextWrapping="Wrap">
@@ -145,8 +136,8 @@
                 </StackPanel>
             </ui:Card>
 
-            <TextBlock Text="行为" Style="{StaticResource SectionLabelStyle}" />
-            <ui:Card Padding="18" Margin="0,2,0,0">
+            <TextBlock Text="行为与归位" Style="{StaticResource SectionLabelStyle}" />
+            <ui:Card Style="{StaticResource SectionCardStyle}">
                 <StackPanel>
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -154,70 +145,135 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="自由活动" Style="{StaticResource CardTitleStyle}" />
-                            <TextBlock Text="让桌宠自己在桌面上随机走动、停下休息；悬停时会暂时停住方便点击或拖动"
-                                       Style="{StaticResource HintTextStyle}" />
+                            <TextBlock Text="自由活动" Style="{StaticResource SettingTitleStyle}" />
+                            <TextBlock Text="在桌面上随机走动、停下休息；悬停时暂停方便点击或拖动" Style="{StaticResource SettingHintStyle}" />
                         </StackPanel>
                         <ui:ToggleSwitch Grid.Column="1"
                                          VerticalAlignment="Center"
+                                         Margin="12,0,0,0"
                                          IsChecked="{Binding WanderEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                     </Grid>
-                    <Grid Margin="0,12,0,0" IsEnabled="{Binding WanderEnabled}">
-                        <TextBlock Text="漫游速度"
-                                   FontSize="13"
-                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                        <TextBlock Text="{Binding WanderSpeed, StringFormat={}{0:F0} px/s}"
-                                   HorizontalAlignment="Right"
-                                   Style="{StaticResource ValueTextStyle}" />
-                    </Grid>
-                    <Slider Margin="0,6,0,0"
-                            Minimum="60"
-                            Maximum="400"
-                            SmallChange="5"
-                            LargeChange="20"
-                            IsMoveToPointEnabled="True"
-                            IsEnabled="{Binding WanderEnabled}"
-                            Value="{Binding WanderSpeed, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                </StackPanel>
-            </ui:Card>
+                    <StackPanel Margin="0,10,0,0" IsEnabled="{Binding WanderEnabled}">
+                        <Grid>
+                            <TextBlock Text="漫游速度" FontSize="12" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                            <TextBlock Text="{Binding WanderSpeed, StringFormat={}{0:F0} px/s}"
+                                       HorizontalAlignment="Right"
+                                       Style="{StaticResource ValueTextStyle}" />
+                        </Grid>
+                        <Slider Margin="0,4,0,0"
+                                Minimum="60"
+                                Maximum="400"
+                                SmallChange="5"
+                                LargeChange="20"
+                                IsMoveToPointEnabled="True"
+                                Value="{Binding WanderSpeed, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
 
-            <ui:Card Padding="18" Margin="0,12,0,0">
-                <StackPanel>
+                    <Border Style="{StaticResource RowDividerStyle}" />
+
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="待机自动贴边" Style="{StaticResource CardTitleStyle}" />
-                            <TextBlock Text="一段时间没有互动时自动走到当前显示器最近的边缘并停留，开启自由活动时也只在边缘附近移动"
-                                       Style="{StaticResource HintTextStyle}" />
+                            <TextBlock Text="待机自动归位" Style="{StaticResource SettingTitleStyle}" />
+                            <TextBlock Text="一段时间没有互动时自动回到停靠位置，可选贴边或自选停靠区" Style="{StaticResource SettingHintStyle}" />
                         </StackPanel>
                         <ui:ToggleSwitch Grid.Column="1"
                                          VerticalAlignment="Center"
+                                         Margin="12,0,0,0"
                                          IsChecked="{Binding AutoDockEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                     </Grid>
-                    <Grid Margin="0,12,0,0" IsEnabled="{Binding AutoDockEnabled}">
-                        <TextBlock Text="等待时间"
-                                   FontSize="13"
-                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                        <TextBlock Text="{Binding AutoDockDelaySeconds, StringFormat={}{0:F0} 秒}"
-                                   HorizontalAlignment="Right"
-                                   Style="{StaticResource ValueTextStyle}" />
+                    <StackPanel Margin="0,10,0,0" IsEnabled="{Binding AutoDockEnabled}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="归位方式"
+                                       VerticalAlignment="Center"
+                                       FontSize="12"
+                                       Margin="0,0,10,0"
+                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                            <RadioButton Content="贴屏幕边缘"
+                                         GroupName="AutoDockMode"
+                                         VerticalAlignment="Center"
+                                         IsChecked="{Binding DockEdgeSelected, Mode=TwoWay}"
+                                         Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                            <RadioButton Content="自选停靠区"
+                                         GroupName="AutoDockMode"
+                                         VerticalAlignment="Center"
+                                         Margin="14,0,0,0"
+                                         IsChecked="{Binding DockCustomSelected, Mode=TwoWay}"
+                                         Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                        </StackPanel>
+
+                        <Border Background="#0DFFFFFF"
+                                BorderBrush="#1FFFFFFF"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="10"
+                                Margin="0,10,0,0"
+                                Visibility="{Binding IsCustomDockMode, Converter={StaticResource BoolToVis}}">
+                            <StackPanel>
+                                <TextBlock Text="{Binding DockAreaStatus}"
+                                           FontSize="12"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                           TextWrapping="Wrap" />
+                                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                    <Button Content="以桌宠当前位置为停靠区"
+                                            Command="{Binding SetDockAreaCommand}"
+                                            Style="{StaticResource SecondaryButtonStyle}"
+                                            Margin="0,0,8,0"
+                                            ToolTip="先把桌宠拖到想让它停留的位置，再点击这里保存" />
+                                    <Button Content="清除停靠区"
+                                            Command="{Binding ClearDockAreaCommand}"
+                                            Style="{StaticResource SecondaryButtonStyle}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Grid Margin="0,10,0,0">
+                            <TextBlock Text="等待时间" FontSize="12" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                            <TextBlock Text="{Binding AutoDockDelaySeconds, StringFormat={}{0:F0} 秒}"
+                                       HorizontalAlignment="Right"
+                                       Style="{StaticResource ValueTextStyle}" />
+                        </Grid>
+                        <Slider Margin="0,4,0,0"
+                                Minimum="3"
+                                Maximum="120"
+                                SmallChange="1"
+                                LargeChange="5"
+                                IsMoveToPointEnabled="True"
+                                Value="{Binding AutoDockDelaySeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+
+                    <Border Style="{StaticResource RowDividerStyle}" />
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="记住上次位置" Style="{StaticResource SettingTitleStyle}" />
+                            <TextBlock Text="记录窗口位置，重启后回到上次位置；屏幕断开时回到默认右下角" Style="{StaticResource SettingHintStyle}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1"
+                                    Orientation="Horizontal"
+                                    VerticalAlignment="Center"
+                                    Margin="12,0,0,0">
+                            <Button Content="重置到默认位置"
+                                    Command="{Binding ResetPositionCommand}"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    Margin="0,0,8,0"
+                                    ToolTip="把桌宠移回当前显示器右下角并记录位置" />
+                            <ui:ToggleSwitch VerticalAlignment="Center"
+                                             IsChecked="{Binding RememberPosition, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
                     </Grid>
-                    <Slider Margin="0,6,0,0"
-                            Minimum="3"
-                            Maximum="120"
-                            SmallChange="1"
-                            LargeChange="5"
-                            IsMoveToPointEnabled="True"
-                            IsEnabled="{Binding AutoDockEnabled}"
-                            Value="{Binding AutoDockDelaySeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                 </StackPanel>
             </ui:Card>
 
-            <TextBlock Text="自动表现" Style="{StaticResource SectionLabelStyle}" />
-            <ui:Card Padding="18" Margin="0,2,0,0">
+            <TextBlock Text="自动表现与场景" Style="{StaticResource SectionLabelStyle}" />
+            <ui:Card Style="{StaticResource SectionCardStyle}">
                 <StackPanel>
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -225,81 +281,98 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="自动轮播形象" Style="{StaticResource CardTitleStyle}" />
-                            <TextBlock Text="每隔设定时间自动切换到下一个可用形象（拖动、悬停或互动时暂停）"
-                                       Style="{StaticResource HintTextStyle}" />
+                            <TextBlock Text="空闲自动互动" Style="{StaticResource SettingTitleStyle}" />
+                            <TextBlock Text="长时间没有操作时，偶尔自己做一个随机动作" Style="{StaticResource SettingHintStyle}" />
                         </StackPanel>
                         <ui:ToggleSwitch Grid.Column="1"
                                          VerticalAlignment="Center"
+                                         Margin="12,0,0,0"
+                                         IsChecked="{Binding AutoInteractEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    </Grid>
+
+                    <Border Style="{StaticResource RowDividerStyle}" />
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="自动轮播形象" Style="{StaticResource SettingTitleStyle}" />
+                            <TextBlock Text="每隔设定时间切换到下一个可用形象；拖动、悬停或互动时暂停" Style="{StaticResource SettingHintStyle}" />
+                        </StackPanel>
+                        <ui:ToggleSwitch Grid.Column="1"
+                                         VerticalAlignment="Center"
+                                         Margin="12,0,0,0"
                                          IsChecked="{Binding AutoRotateEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                     </Grid>
-                    <Grid Margin="0,12,0,0" IsEnabled="{Binding AutoRotateEnabled}">
-                        <TextBlock Text="切换间隔"
-                                   FontSize="13"
-                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                        <TextBlock Text="{Binding AutoRotateSeconds, StringFormat={}{0:F0} 秒}"
-                                   HorizontalAlignment="Right"
-                                   Style="{StaticResource ValueTextStyle}" />
+                    <StackPanel Margin="0,10,0,0" IsEnabled="{Binding AutoRotateEnabled}">
+                        <Grid>
+                            <TextBlock Text="切换间隔" FontSize="12" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                            <TextBlock Text="{Binding AutoRotateSeconds, StringFormat={}{0:F0} 秒}"
+                                       HorizontalAlignment="Right"
+                                       Style="{StaticResource ValueTextStyle}" />
+                        </Grid>
+                        <Slider Margin="0,4,0,0"
+                                Minimum="5"
+                                Maximum="120"
+                                SmallChange="1"
+                                LargeChange="5"
+                                IsMoveToPointEnabled="True"
+                                Value="{Binding AutoRotateSeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+
+                    <Border Style="{StaticResource RowDividerStyle}" />
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="贴边动作" Style="{StaticResource SettingTitleStyle}" />
+                            <TextBlock Text="贴近屏幕边缘停留时播放素材包指定的贴边动作（内置奶蛙为抱膝坐）" Style="{StaticResource SettingHintStyle}" />
+                        </StackPanel>
+                        <ui:ToggleSwitch Grid.Column="1"
+                                         VerticalAlignment="Center"
+                                         Margin="12,0,0,0"
+                                         IsChecked="{Binding EdgeActionEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                     </Grid>
-                    <Slider Margin="0,6,0,0"
-                            Minimum="5"
-                            Maximum="120"
-                            SmallChange="1"
-                            LargeChange="5"
-                            IsMoveToPointEnabled="True"
-                            IsEnabled="{Binding AutoRotateEnabled}"
-                            Value="{Binding AutoRotateSeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+
+                    <Border Style="{StaticResource RowDividerStyle}" />
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="轻量跟视" Style="{StaticResource SettingTitleStyle}" />
+                            <TextBlock Text="光标靠近时身体朝光标方向轻微倾斜（≤4°），无需额外素材" Style="{StaticResource SettingHintStyle}" />
+                        </StackPanel>
+                        <ui:ToggleSwitch Grid.Column="1"
+                                         VerticalAlignment="Center"
+                                         Margin="12,0,0,0"
+                                         IsChecked="{Binding LookFollowEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    </Grid>
+
+                    <Border Style="{StaticResource RowDividerStyle}" />
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="全屏应用时隐藏" Style="{StaticResource SettingTitleStyle}" />
+                            <TextBlock Text="检测到前台应用全屏时自动隐藏，退出全屏后恢复；手动隐藏不会被自动显示" Style="{StaticResource SettingHintStyle}" />
+                        </StackPanel>
+                        <ui:ToggleSwitch Grid.Column="1"
+                                         VerticalAlignment="Center"
+                                         Margin="12,0,0,0"
+                                         IsChecked="{Binding HideOnFullscreenEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    </Grid>
                 </StackPanel>
-            </ui:Card>
-
-            <ui:Card Padding="18" Margin="0,12,0,0">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <StackPanel>
-                        <TextBlock Text="空闲自动互动" Style="{StaticResource CardTitleStyle}" />
-                        <TextBlock Text="长时间没有操作时，偶尔自己做一个随机动作" Style="{StaticResource HintTextStyle}" />
-                    </StackPanel>
-                    <ui:ToggleSwitch Grid.Column="1"
-                                     VerticalAlignment="Center"
-                                     IsChecked="{Binding AutoInteractEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                </Grid>
-            </ui:Card>
-
-            <ui:Card Padding="18" Margin="0,12,0,0">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <StackPanel>
-                        <TextBlock Text="互动音效" Style="{StaticResource CardTitleStyle}" />
-                        <TextBlock Text="播放素材包自带的互动音效、提醒与番茄钟提示音（如大笑原声）" Style="{StaticResource HintTextStyle}" />
-                    </StackPanel>
-                    <ui:ToggleSwitch Grid.Column="1"
-                                     VerticalAlignment="Center"
-                                     IsChecked="{Binding SoundEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                </Grid>
-            </ui:Card>
-
-            <TextBlock Text="场景" Style="{StaticResource SectionLabelStyle}" />
-            <ui:Card Padding="18" Margin="0,2,0,0">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <StackPanel>
-                        <TextBlock Text="全屏应用时隐藏" Style="{StaticResource CardTitleStyle}" />
-                        <TextBlock Text="检测到前台应用全屏（游戏、视频、浏览器全屏等）时自动隐藏桌宠，退出全屏后恢复；手动隐藏时不会被自动显示"
-                                   Style="{StaticResource HintTextStyle}" />
-                    </StackPanel>
-                    <ui:ToggleSwitch Grid.Column="1"
-                                     VerticalAlignment="Center"
-                                     IsChecked="{Binding HideOnFullscreenEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                </Grid>
             </ui:Card>
         </StackPanel>
     </ScrollViewer>

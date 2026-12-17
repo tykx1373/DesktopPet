@@ -10,6 +10,7 @@ public sealed class TrayIconService : IDisposable
     private readonly Forms.NotifyIcon _notifyIcon;
     private readonly Forms.ContextMenuStrip _menu;
     private readonly Forms.ToolStripMenuItem _headerItem;
+    private readonly Forms.ToolStripMenuItem _snoozeItem;
     private readonly Forms.ToolStripMenuItem _petMenu;
     private readonly Forms.ToolStripMenuItem _pomodoroItem;
     private readonly Forms.ToolStripMenuItem _pomodoroStatusItem;
@@ -17,11 +18,14 @@ public sealed class TrayIconService : IDisposable
     private readonly Forms.ToolStripMenuItem _pomodoroSkipItem;
     private readonly Forms.ToolStripMenuItem _pomodoroResetItem;
     private readonly Forms.ToolStripMenuItem _wanderItem;
+    private readonly Forms.ToolStripMenuItem _muteItem;
     private readonly Forms.ToolStripMenuItem _autoStartItem;
+    private readonly Forms.ToolStripMenuItem _lockItem;
     private readonly Font _menuFont;
     private readonly Icon _icon;
     private readonly SettingsViewModel _settingsViewModel;
     private readonly AutoStartService _autoStart;
+    private Action? _balloonAction;
 
     public TrayIconService(
         SettingsViewModel settingsViewModel,
@@ -30,6 +34,7 @@ public sealed class TrayIconService : IDisposable
         Action interact,
         Action showSettings,
         Action showPomodoro,
+        Action toggleLock,
         Action exit)
     {
         _settingsViewModel = settingsViewModel;
@@ -42,6 +47,10 @@ public sealed class TrayIconService : IDisposable
 
         _headerItem = CreateItem("桌面宠物");
         _headerItem.Enabled = false;
+
+        _snoozeItem = CreateItem("稍后提醒");
+        _snoozeItem.Visible = false;
+        _snoozeItem.Click += (_, _) => _settingsViewModel.SnoozeLastReminderCommand.Execute(null);
 
         var showItem = CreateItem("显示 / 隐藏桌宠");
         showItem.Click += (_, _) => togglePet();
@@ -81,9 +90,16 @@ public sealed class TrayIconService : IDisposable
         _wanderItem.CheckOnClick = true;
         _wanderItem.Click += (_, _) => _settingsViewModel.WanderEnabled = _wanderItem.Checked;
 
+        _muteItem = CreateItem("静音提醒");
+        _muteItem.CheckOnClick = true;
+        _muteItem.Click += (_, _) => _settingsViewModel.RemindersMuted = _muteItem.Checked;
+
         _autoStartItem = CreateItem("开机自启");
         _autoStartItem.CheckOnClick = true;
         _autoStartItem.Click += (_, _) => _settingsViewModel.AutoStart = _autoStartItem.Checked;
+
+        _lockItem = CreateItem("锁定桌宠（鼠标穿透）");
+        _lockItem.Click += (_, _) => toggleLock();
 
         var exitItem = CreateItem("退出");
         exitItem.Tag = "danger";
@@ -92,6 +108,7 @@ public sealed class TrayIconService : IDisposable
         _menu.Items.AddRange(new Forms.ToolStripItem[]
         {
             _headerItem,
+            _snoozeItem,
             new Forms.ToolStripSeparator(),
             showItem,
             interactItem,
@@ -101,7 +118,9 @@ public sealed class TrayIconService : IDisposable
             _petMenu,
             new Forms.ToolStripSeparator(),
             _wanderItem,
+            _muteItem,
             _autoStartItem,
+            _lockItem,
             new Forms.ToolStripSeparator(),
             exitItem,
         });
@@ -127,8 +146,31 @@ public sealed class TrayIconService : IDisposable
             ContextMenuStrip = _menu,
         };
         _notifyIcon.DoubleClick += (_, _) => showSettings();
+        _notifyIcon.BalloonTipClicked += (_, _) =>
+        {
+            var action = _balloonAction;
+            _balloonAction = null;
+            action?.Invoke();
+        };
 
         SyncMenu();
+    }
+
+    /// <summary>显示托盘气泡通知（例如桌宠隐藏时的提醒 / 番茄钟完成），点击气泡可执行回调。</summary>
+    public void ShowBalloon(string title, string text, Action? onClick = null)
+    {
+        try
+        {
+            _balloonAction = onClick;
+            _notifyIcon.BalloonTipTitle = string.IsNullOrWhiteSpace(title) ? "桌面宠物" : title;
+            _notifyIcon.BalloonTipText = text ?? "";
+            _notifyIcon.BalloonTipIcon = Forms.ToolTipIcon.Info;
+            _notifyIcon.ShowBalloonTip(6000);
+        }
+        catch
+        {
+            // 托盘气泡通知失败时忽略
+        }
     }
 
     private Forms.ToolStripMenuItem CreateItem(string text)
@@ -168,7 +210,17 @@ public sealed class TrayIconService : IDisposable
     private void SyncMenu()
     {
         _wanderItem.Checked = _settingsViewModel.WanderEnabled;
+        _muteItem.Checked = _settingsViewModel.RemindersMuted;
         _autoStartItem.Checked = _settingsViewModel.AutoStart;
+        _lockItem.Checked = _settingsViewModel.IsPetLocked;
+
+        var canSnooze = _settingsViewModel.CanSnooze;
+        _snoozeItem.Visible = canSnooze;
+        _snoozeItem.Enabled = canSnooze;
+        if (canSnooze)
+        {
+            _snoozeItem.Text = _settingsViewModel.SnoozeMenuText;
+        }
 
         var current = _settingsViewModel.Pets.FirstOrDefault(p => p.IsSelected);
         var petName = current == null

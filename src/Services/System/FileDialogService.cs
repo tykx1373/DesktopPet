@@ -18,6 +18,18 @@ public sealed class FileDialogService
         return dialog.ShowDialog() == true ? dialog.FileName : null;
     }
 
+    public string[]? PickImageFiles()
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "批量选择图片或 GIF",
+            Filter = "图片或动图 (*.png;*.jpg;*.jpeg;*.bmp;*.gif)|*.png;*.jpg;*.jpeg;*.bmp;*.gif|所有文件 (*.*)|*.*",
+            Multiselect = true,
+            CheckFileExists = true,
+        };
+        return dialog.ShowDialog() == true ? dialog.FileNames : null;
+    }
+
     public string? PickZipFile()
     {
         var dialog = new OpenFileDialog
@@ -47,6 +59,18 @@ public sealed class FileDialogService
         {
             Title = "选择 WAV 音效",
             Filter = "WAV 音频 (*.wav)|*.wav|所有文件 (*.*)|*.*",
+            Multiselect = false,
+            CheckFileExists = true,
+        };
+        return dialog.ShowDialog() == true ? dialog.FileName : null;
+    }
+
+    public string? PickAudioFile()
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "选择音频文件",
+            Filter = "音频文件 (*.wav;*.mp3)|*.wav;*.mp3|所有文件 (*.*)|*.*",
             Multiselect = false,
             CheckFileExists = true,
         };

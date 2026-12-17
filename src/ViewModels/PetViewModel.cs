@@ -46,6 +46,8 @@ public partial class PetViewModel : ObservableObject
     private double _nextIdleReaction = 12.0;
     private double _rotateElapsed;
     private double _bubbleRemaining;
+    private double _lookTilt;
+    private double _nextEdgeAction = 8.0;
 
     private SpriteFrame? _activeFrame;
     private double _offsetX;
@@ -98,6 +100,9 @@ public partial class PetViewModel : ObservableObject
     /// <summary>自动轮播到下一个形象时调用。</summary>
     public Action? NextPetRequested { get; set; }
 
+    /// <summary>光标相对桌宠窗口中心的偏移（DIP），用于轻量跟视倾斜。</summary>
+    public Func<Point>? CursorRelativeProvider { get; set; }
+
     public PetViewModel(SpriteLibrary library, SettingsService settings, WanderService wander, SoundService sound)
     {
         _library = library;
@@ -135,7 +140,7 @@ public partial class PetViewModel : ObservableObject
         _bubbleRemaining = Math.Max(0.8, seconds);
     }
 
-    public void NotifyReminder(string message, ReminderStyle style, bool playSound)
+    public void NotifyReminder(string message, ReminderStyle style, bool playSound, SoundSlot soundSlot = SoundSlot.Reminder)
     {
         if (string.IsNullOrWhiteSpace(message))
         {
@@ -182,16 +187,9 @@ public partial class PetViewModel : ObservableObject
         _lastPlayfulIndex = index;
         RequestParticles(particle);
         BeginReaction(PlayfulReactions[index]);
-        if (playSound && _settings.Current.SoundEnabled)
+        if (playSound)
         {
-            try
-            {
-                System.Media.SystemSounds.Asterisk.Play();
-            }
-            catch
-            {
-                // 系统提示音播放失败时忽略
-            }
+            _sound.PlaySlot(soundSlot);
         }
     }
 
@@ -295,7 +293,7 @@ public partial class PetViewModel : ObservableObject
 
             _lastPlayfulIndex = playfulIndex;
             RequestParticles(ParticleKind.Heart);
-            BeginReaction(PlayfulReactions[playfulIndex]);
+            BeginReaction(PlayfulReactions[playfulIndex], clickFallback: true);
             return;
         }
 
@@ -307,8 +305,9 @@ public partial class PetViewModel : ObservableObject
 
         _lastReactionIndex = index;
         RequestParticles(ParticleKind.Sparkle);
-        BeginReaction(reactions[index]);
+        BeginReaction(reactions[index], clickFallback: true);
     }
+
 
     private void RequestParticles(ParticleKind kind)
     {
@@ -352,7 +351,7 @@ public partial class PetViewModel : ObservableObject
         BeginReaction(candidates[_random.Next(candidates.Count)]);
     }
 
-    private void BeginReaction(ReactionDefinition reaction)
+    private void BeginReaction(ReactionDefinition reaction, bool clickFallback = false)
     {
         var pet = _pet;
         if (pet == null)
@@ -369,6 +368,10 @@ public partial class PetViewModel : ObservableObject
         if (!string.IsNullOrEmpty(_reaction.SoundUri) && _settings.Current.SoundEnabled)
         {
             _sound.Play(_reaction.SoundUri);
+        }
+        else if (clickFallback)
+        {
+            _sound.PlaySlot(SoundSlot.Click);
         }
 
         if (_reaction.OverrideFrames is { Count: > 0 } frames)
@@ -466,6 +469,8 @@ public partial class PetViewModel : ObservableObject
             _dragging = false;
             _dropElapsed = -1;
             _rotateElapsed = 0;
+            _lookTilt = 0;
+            _nextEdgeAction = _animTime + 8.0;
             _nextBlink = _animTime + 4.0 + _random.NextDouble() * 4.0;
             _nextIdleReaction = _animTime + 16.0 + _random.NextDouble() * 16.0;
             _sound.Stop();
@@ -621,6 +626,18 @@ public partial class PetViewModel : ObservableObject
             if (AutoInteractGuard?.Invoke() ?? true)
             {
                 TryAutoReaction();
+            }
+        }
+
+        if (_settings.Current.EdgeActionEnabled && !_dragging && !_pointerOver && _reaction == null && !_resting
+            && !_wander.IsMovingNow && _animTime >= _nextEdgeAction && !string.IsNullOrWhiteSpace(pet.EdgeReactionId)
+            && _wander.IsNearEdgeNow)
+        {
+            _nextEdgeAction = _animTime + 18.0 + _random.NextDouble() * 22.0;
+            var edgeReaction = pet.Reactions.FirstOrDefault(r => r.Id == pet.EdgeReactionId);
+            if (edgeReaction != null)
+            {
+                BeginReaction(edgeReaction);
             }
         }
 
@@ -825,6 +842,26 @@ public partial class PetViewModel : ObservableObject
             }
         }
 
+        // 轻量跟视：光标靠近时身体朝光标方向轻微倾斜（≤4°），不依赖额外素材
+        var lookTiltTarget = 0.0;
+        if (_settings.Current.LookFollowEnabled && !_dragging && !_resting && _reaction == null && !moving &&
+            CursorRelativeProvider != null)
+        {
+            var rel = CursorRelativeProvider();
+            var dist = Math.Sqrt(rel.X * rel.X + rel.Y * rel.Y);
+            if (dist > 20 && dist < 460)
+            {
+                lookTiltTarget = Math.Clamp(rel.X / 140.0, -1.0, 1.0) * 4.0;
+            }
+        }
+
+        _lookTilt += (lookTiltTarget - _lookTilt) * Math.Min(1.0, dt * 8.0);
+        if (Math.Abs(_lookTilt) < 0.01)
+        {
+            _lookTilt = 0;
+        }
+
+        angle += _lookTilt;
         ApplyTransform(sx * _facing, sy, angle, ox, oy);
     }
 

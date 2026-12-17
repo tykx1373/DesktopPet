@@ -8,10 +8,11 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="28,4,28,20">
             <TextBlock Text="外观" Style="{StaticResource PageTitleStyle}" />
-            <TextBlock Text="调整显示大小、动画帧率与粒子特效，改动即时生效并自动保存"
+            <TextBlock Text="调整显示大小、动画播放速度与互动粒子特效，改动即时生效"
                        Style="{StaticResource PageSubtitleStyle}" />
 
-            <ui:Card Padding="18" Margin="0,16,0,0">
+            <TextBlock Text="显示" Style="{StaticResource SectionLabelStyle}" />
+            <ui:Card Style="{StaticResource SectionCardStyle}">
                 <StackPanel>
                     <Grid>
                         <TextBlock Text="显示大小" Style="{StaticResource CardTitleStyle}" />
@@ -19,9 +20,8 @@
                                    HorizontalAlignment="Right"
                                    Style="{StaticResource ValueTextStyle}" />
                     </Grid>
-                    <TextBlock Text="桌宠在屏幕上的显示高度，范围 100–400 像素"
-                               Style="{StaticResource HintTextStyle}" />
-                    <Slider Margin="0,12,0,0"
+                    <TextBlock Text="桌宠在屏幕上的显示高度，范围 100–400 像素" Style="{StaticResource HintTextStyle}" />
+                    <Slider Margin="0,8,0,0"
                             Minimum="100"
                             Maximum="400"
                             SmallChange="1"
@@ -30,8 +30,10 @@
                             Value="{Binding DisplayHeight, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                     <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
                         <TextBlock Text="快捷"
-                                   Style="{StaticResource ValueTextStyle}"
-                                   Margin="0,0,10,0" />
+                                   VerticalAlignment="Center"
+                                   FontSize="12"
+                                   Margin="0,0,8,0"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                         <Button Style="{StaticResource ChipButtonStyle}"
                                 Command="{Binding SetDisplayHeightCommand}"
                                 CommandParameter="140">
@@ -48,20 +50,17 @@
                             <TextBlock Text="大只 300" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                         </Button>
                     </StackPanel>
-                </StackPanel>
-            </ui:Card>
 
-            <ui:Card Padding="18" Margin="0,12,0,0">
-                <StackPanel>
+                    <Border Style="{StaticResource RowDividerStyle}" />
+
                     <Grid>
-                        <TextBlock Text="动画帧率" Style="{StaticResource CardTitleStyle}" />
-                        <TextBlock Text="{Binding Fps, StringFormat={}{0:F0} fps}"
+                        <TextBlock Text="动画播放速度" Style="{StaticResource CardTitleStyle}" />
+                        <TextBlock Text="{Binding Fps, StringFormat={}{0:F0} 帧/秒}"
                                    HorizontalAlignment="Right"
                                    Style="{StaticResource ValueTextStyle}" />
                     </Grid>
-                    <TextBlock Text="待机与移动时的帧动画播放速度，范围 8–30 帧/秒"
-                               Style="{StaticResource HintTextStyle}" />
-                    <Slider Margin="0,12,0,0"
+                    <TextBlock Text="待机与移动时逐帧动画的播放速率：每秒播放 8–30 帧，数值越大动画越快；界面渲染刷新由 WPF 与显示器决定，不受此项影响" Style="{StaticResource HintTextStyle}" />
+                    <Slider Margin="0,8,0,0"
                             Minimum="8"
                             Maximum="30"
                             SmallChange="1"
@@ -70,12 +69,14 @@
                             Value="{Binding Fps, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                     <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
                         <TextBlock Text="快捷"
-                                   Style="{StaticResource ValueTextStyle}"
-                                   Margin="0,0,10,0" />
+                                   VerticalAlignment="Center"
+                                   FontSize="12"
+                                   Margin="0,0,8,0"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                         <Button Style="{StaticResource ChipButtonStyle}"
                                 Command="{Binding SetFpsCommand}"
                                 CommandParameter="12">
-                            <TextBlock Text="省电 12" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                            <TextBlock Text="慢速 12" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                         </Button>
                         <Button Style="{StaticResource ChipButtonStyle}"
                                 Command="{Binding SetFpsCommand}"
@@ -85,13 +86,32 @@
                         <Button Style="{StaticResource ChipButtonStyle}"
                                 Command="{Binding SetFpsCommand}"
                                 CommandParameter="30">
-                            <TextBlock Text="流畅 30" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                            <TextBlock Text="快速 30" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                         </Button>
                     </StackPanel>
+
+                    <Border Style="{StaticResource RowDividerStyle}" />
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="GPU 加速" Style="{StaticResource SettingTitleStyle}" />
+                            <TextBlock Text="允许界面动画与页面切换使用显卡硬件合成；关闭后强制软件渲染，适合旧显卡、远程桌面或动画异常时使用（即时生效）" Style="{StaticResource SettingHintStyle}" />
+                        </StackPanel>
+                        <ui:ToggleSwitch Grid.Column="1"
+                                         VerticalAlignment="Center"
+                                         Margin="12,0,0,0"
+                                         ToolTip="开启 / 关闭 WPF 硬件加速"
+                                         IsChecked="{Binding GpuAccelerationEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    </Grid>
                 </StackPanel>
             </ui:Card>
 
-            <ui:Card Padding="18" Margin="0,12,0,0">
+            <TextBlock Text="粒子特效" Style="{StaticResource SectionLabelStyle}" />
+            <ui:Card Style="{StaticResource SectionCardStyle}">
                 <StackPanel>
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -100,24 +120,22 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel>
                             <TextBlock Text="互动粒子特效" Style="{StaticResource CardTitleStyle}" />
-                            <TextBlock Text="点击、动作、提醒等场景冒出粒子；可整体关闭、按场景单独开关，并替换成自己的图片"
-                                       Style="{StaticResource HintTextStyle}" />
+                            <TextBlock Text="点击、动作、提醒等场景冒出粒子；可整体关闭、按场景开关，并替换成自己的图片" Style="{StaticResource HintTextStyle}" />
                         </StackPanel>
                         <ui:ToggleSwitch Grid.Column="1"
                                          VerticalAlignment="Center"
+                                         Margin="12,0,0,0"
                                          IsChecked="{Binding ParticlesEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                     </Grid>
 
                     <StackPanel IsEnabled="{Binding ParticlesEnabled}" Margin="0,12,0,0">
                         <Grid>
-                            <TextBlock Text="粒子数量"
-                                       FontSize="13"
-                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                            <TextBlock Text="粒子数量" FontSize="12" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                             <TextBlock Text="{Binding ParticleAmount, StringFormat={}{0:F1}x}"
                                        HorizontalAlignment="Right"
                                        Style="{StaticResource ValueTextStyle}" />
                         </Grid>
-                        <Slider Margin="0,6,0,0"
+                        <Slider Margin="0,4,0,0"
                                 Minimum="0.5"
                                 Maximum="2"
                                 SmallChange="0.1"
@@ -125,7 +143,7 @@
                                 IsMoveToPointEnabled="True"
                                 Value="{Binding ParticleAmount, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
-                        <Border Height="1" Background="#22FFFFFF" Margin="0,14,0,4" />
+                        <Border Style="{StaticResource RowDividerStyle}" />
 
                         <ItemsControl ItemsSource="{Binding ParticleOptions}">
                             <ItemsControl.ItemsPanel>

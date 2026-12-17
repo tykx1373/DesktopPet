@@ -18,6 +18,16 @@ public enum ReminderStyle
     Cheer,
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum ReminderCategory
+{
+    General,
+    Water,
+    Sit,
+    Eye,
+    Stretch,
+}
+
 /// <summary>一条可自定义的提醒：间隔重复或每日定时，自带气泡台词、动作/粒子风格与提示音开关。</summary>
 public sealed class ReminderDefinition
 {
@@ -39,6 +49,9 @@ public sealed class ReminderDefinition
 
     public bool Sound { get; set; } = true;
 
+    /// <summary>用于健康统计分类（喝水 / 久坐 / 护眼 / 拉伸 / 其他）。</summary>
+    public ReminderCategory Category { get; set; } = ReminderCategory.General;
+
     public static List<ReminderDefinition> CreateDefaults() =>
     [
         new()
@@ -51,6 +64,7 @@ public sealed class ReminderDefinition
             Message = "该喝水啦，补充点水分吧！",
             Style = ReminderStyle.Water,
             Sound = true,
+            Category = ReminderCategory.Water,
         },
         new()
         {
@@ -62,6 +76,36 @@ public sealed class ReminderDefinition
             Message = "坐太久啦，起来活动一下吧！",
             Style = ReminderStyle.Stretch,
             Sound = true,
+            Category = ReminderCategory.Sit,
         },
     ];
+
+    public static ReminderDefinition? CreatePreset(string key) => key switch
+    {
+        "preset.eye" => new ReminderDefinition
+        {
+            Id = "preset.eye",
+            Name = "护眼提醒",
+            Enabled = false,
+            Type = ReminderType.Interval,
+            IntervalMinutes = 20,
+            Message = "看看远处 20 秒，让眼睛歇一歇～",
+            Style = ReminderStyle.General,
+            Sound = true,
+            Category = ReminderCategory.Eye,
+        },
+        "preset.stretch" => new ReminderDefinition
+        {
+            Id = "preset.stretch",
+            Name = "肩颈拉伸",
+            Enabled = false,
+            Type = ReminderType.Interval,
+            IntervalMinutes = 45,
+            Message = "起来转转肩颈，放松一下吧～",
+            Style = ReminderStyle.Stretch,
+            Sound = true,
+            Category = ReminderCategory.Stretch,
+        },
+        _ => null,
+    };
 }

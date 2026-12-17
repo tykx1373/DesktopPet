@@ -8,10 +8,11 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="28,4,28,20">
             <TextBlock Text="提醒" Style="{StaticResource PageTitleStyle}" />
-            <TextBlock Text="按时间提醒喝水、起身活动等，支持间隔重复与每日定时；每条可自定义台词、动作粒子与提示音"
+            <TextBlock Text="定时提醒喝水、起身、护眼与拉伸，管理免打扰规则，并查看今日健康统计"
                        Style="{StaticResource PageSubtitleStyle}" />
 
-            <ui:Card Padding="18" Margin="0,16,0,0">
+            <TextBlock Text="定时提醒" Style="{StaticResource SectionLabelStyle}" />
+            <ui:Card Style="{StaticResource SectionCardStyle}">
                 <StackPanel>
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -19,15 +20,34 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="定时提醒" Style="{StaticResource CardTitleStyle}" />
-                            <TextBlock Text="默认已开启喝水提醒（45 分钟）与久坐提醒（60 分钟），可随时修改或关闭；最多 20 条"
-                                       Style="{StaticResource HintTextStyle}" />
+                            <TextBlock Text="提醒列表" Style="{StaticResource CardTitleStyle}" />
+                            <TextBlock Text="默认开启喝水（45 分钟）与久坐（60 分钟）两条，可修改或关闭；最多 20 条" Style="{StaticResource HintTextStyle}" />
                         </StackPanel>
                         <Button Grid.Column="1"
                                 Content="+ 添加提醒"
                                 Style="{StaticResource SecondaryButtonStyle}"
+                                Margin="12,0,0,0"
+                                VerticalAlignment="Top"
                                 Command="{Binding AddReminderCommand}" />
                     </Grid>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <TextBlock Text="快速添加"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,8,0"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        <Button Content="护眼 20-20-20"
+                                Style="{StaticResource ChipButtonStyle}"
+                                Command="{Binding AddPresetReminderCommand}"
+                                CommandParameter="preset.eye"
+                                ToolTip="添加每 20 分钟提醒远眺放松的护眼提醒（默认关闭，添加后可打开开关）" />
+                        <Button Content="肩颈拉伸"
+                                Style="{StaticResource ChipButtonStyle}"
+                                Command="{Binding AddPresetReminderCommand}"
+                                CommandParameter="preset.stretch"
+                                ToolTip="添加每 45 分钟提醒起来活动肩颈的提醒（默认关闭，添加后可打开开关）" />
+                    </StackPanel>
 
                     <ItemsControl ItemsSource="{Binding Reminders}" Margin="0,4,0,0">
                         <ItemsControl.ItemTemplate>
@@ -166,7 +186,7 @@
                                                 </StackPanel>
                                                 <Button Grid.Column="3"
                                                         Content="测试"
-                                                        ToolTip="立即按这条提醒的台词、动作与粒子预览一次"
+                                                        ToolTip="立即按这条提醒的台词、动作与粒子预览一次（不计入统计）"
                                                         Command="{Binding DataContext.TestReminderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                         CommandParameter="{Binding}"
                                                         Style="{StaticResource SecondaryButtonStyle}" />
@@ -178,7 +198,7 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
 
-                    <TextBlock Text="还没有提醒，点击右上角「+ 添加提醒」创建一个。"
+                    <TextBlock Text="还没有提醒，点击右上角「+ 添加提醒」或上方快捷预设创建一个。"
                                Margin="0,10,0,0"
                                FontSize="12"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}">
@@ -196,9 +216,178 @@
                 </StackPanel>
             </ui:Card>
 
-            <TextBlock Text="番茄钟已移到独立小窗口：从托盘右键菜单或桌宠右键菜单点击「番茄钟…」打开与查看倒计时。"
-                       Margin="0,14,0,0"
-                       FontSize="12"
+            <TextBlock Text="免打扰与通知" Style="{StaticResource SectionLabelStyle}" />
+            <ui:Card Style="{StaticResource SectionCardStyle}">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="免打扰时段" Style="{StaticResource SettingTitleStyle}" />
+                            <TextBlock Text="时段内到点只记日志，不弹气泡、不响提示音、不做动作、不补发；支持跨夜（如 23:00 至次日 08:00）" Style="{StaticResource SettingHintStyle}" />
+                        </StackPanel>
+                        <ui:ToggleSwitch Grid.Column="1"
+                                         VerticalAlignment="Center"
+                                         Margin="12,0,0,0"
+                                         IsChecked="{Binding QuietHoursEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    </Grid>
+                    <StackPanel IsEnabled="{Binding QuietHoursEnabled}" Margin="0,10,0,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="开始时间"
+                                       VerticalAlignment="Center"
+                                       FontSize="12"
+                                       Margin="0,0,8,0"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            <TextBox Width="72"
+                                     Style="{StaticResource FieldTextBoxStyle}"
+                                     Padding="4,0"
+                                     TextAlignment="Center"
+                                     ToolTip="24 小时制 HH:mm，如 23:00"
+                                     Text="{Binding QuietStart, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+                            <TextBlock Text="至"
+                                       VerticalAlignment="Center"
+                                       Margin="10,0"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            <TextBox Width="72"
+                                     Style="{StaticResource FieldTextBoxStyle}"
+                                     Padding="4,0"
+                                     TextAlignment="Center"
+                                     ToolTip="24 小时制 HH:mm，如 08:00"
+                                     Text="{Binding QuietEnd, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+                            <TextBlock Text="（24 小时制）"
+                                       VerticalAlignment="Center"
+                                       Margin="8,0,0,0"
+                                       FontSize="11"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <Border Style="{StaticResource RowDividerStyle}" />
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="稍后提醒延迟" Style="{StaticResource SettingTitleStyle}" />
+                            <TextBlock Text="提醒弹出后，托盘菜单顶部会临时出现「稍后提醒」，点击后按此延迟再次提醒一次" Style="{StaticResource SettingHintStyle}" />
+                        </StackPanel>
+                        <ComboBox Grid.Column="1"
+                                  Width="108"
+                                  VerticalAlignment="Center"
+                                  Margin="12,0,0,0"
+                                  Style="{StaticResource FieldComboBoxStyle}"
+                                  ItemsSource="{Binding SnoozeOptions}"
+                                  DisplayMemberPath="Label"
+                                  SelectedValuePath="Value"
+                                  SelectedValue="{Binding SnoozeMinutes, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    </Grid>
+
+                    <Border Style="{StaticResource RowDividerStyle}" />
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="全局静音提醒" Style="{StaticResource SettingTitleStyle}" />
+                            <TextBlock Text="开启后所有定时提醒到点只记日志，不弹气泡、不响提示音、不做动作、不补发（测试预览不受影响）" Style="{StaticResource SettingHintStyle}" />
+                        </StackPanel>
+                        <ui:ToggleSwitch Grid.Column="1"
+                                         VerticalAlignment="Center"
+                                         Margin="12,0,0,0"
+                                         IsChecked="{Binding RemindersMuted, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    </Grid>
+
+                    <Border Style="{StaticResource RowDividerStyle}" />
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="隐藏时托盘气泡通知" Style="{StaticResource SettingTitleStyle}" />
+                            <TextBlock Text="手动隐藏桌宠时，提醒与番茄钟完成改用托盘气泡 + 提示音，点击气泡可恢复桌宠 / 打开番茄钟；全屏自动隐藏期间保持静默" Style="{StaticResource SettingHintStyle}" />
+                        </StackPanel>
+                        <ui:ToggleSwitch Grid.Column="1"
+                                         VerticalAlignment="Center"
+                                         Margin="12,0,0,0"
+                                         IsChecked="{Binding TrayNotifyWhenHidden, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    </Grid>
+                </StackPanel>
+            </ui:Card>
+
+            <TextBlock Text="今日健康" Style="{StaticResource SectionLabelStyle}" />
+            <ui:Card Style="{StaticResource SectionCardStyle}">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="提醒完成次数" Style="{StaticResource CardTitleStyle}" />
+                            <TextBlock Text="只统计今天实际弹出的健康提醒；被静音、免打扰或全屏跳过的不计入" Style="{StaticResource HintTextStyle}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1"
+                                    Orientation="Horizontal"
+                                    VerticalAlignment="Center"
+                                    Margin="12,0,0,0">
+                            <TextBlock Text="记录统计"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,6,0"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            <ui:ToggleSwitch VerticalAlignment="Center"
+                                             IsChecked="{Binding StatsEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <UniformGrid Columns="4" Margin="0,14,0,6">
+                        <StackPanel>
+                            <TextBlock Text="{Binding TodayWaterCount, StringFormat={}{0}}" Style="{StaticResource StatValueStyle}" />
+                            <TextBlock Text="喝水" Style="{StaticResource StatLabelStyle}" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="{Binding TodaySitCount, StringFormat={}{0}}" Style="{StaticResource StatValueStyle}" />
+                            <TextBlock Text="起身 / 久坐" Style="{StaticResource StatLabelStyle}" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="{Binding TodayEyeCount, StringFormat={}{0}}" Style="{StaticResource StatValueStyle}" />
+                            <TextBlock Text="护眼" Style="{StaticResource StatLabelStyle}" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="{Binding TodayStretchCount, StringFormat={}{0}}" Style="{StaticResource StatValueStyle}" />
+                            <TextBlock Text="拉伸" Style="{StaticResource StatLabelStyle}" />
+                        </StackPanel>
+                    </UniformGrid>
+
+                    <Border Style="{StaticResource RowDividerStyle}" />
+
+                    <Grid>
+                        <TextBlock Text="统计保留最近 30 天；专注统计在番茄钟窗口查看"
+                                   VerticalAlignment="Center"
+                                   FontSize="11"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   TextWrapping="Wrap" />
+                        <Button HorizontalAlignment="Right"
+                                Content="清空统计"
+                                Command="{Binding ClearStatsCommand}"
+                                Style="{StaticResource SecondaryButtonStyle}"
+                                ToolTip="清空所有历史专注与提醒统计（不可恢复）" />
+                    </Grid>
+                </StackPanel>
+            </ui:Card>
+
+            <TextBlock Text="番茄钟在独立小窗口中运行：从托盘右键菜单或桌宠右键菜单点击「番茄钟…」打开倒计时与专注统计。"
+                       Margin="2,2,2,0"
+                       FontSize="11"
                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                        TextWrapping="Wrap" />
         </StackPanel>
