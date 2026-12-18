@@ -8,8 +8,89 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="28,4,28,20">
             <TextBlock Text="外观" Style="{StaticResource PageTitleStyle}" />
-            <TextBlock Text="调整显示大小、动画播放速度与互动粒子特效，改动即时生效"
+            <TextBlock Text="调整界面主题与强调色、显示大小、动画播放速度与互动粒子特效，改动即时生效"
                        Style="{StaticResource PageSubtitleStyle}" />
+
+            <TextBlock Text="主题" Style="{StaticResource SectionLabelStyle}" />
+            <ui:Card Style="{StaticResource SectionCardStyle}">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="界面主题" Style="{StaticResource SettingTitleStyle}" />
+                            <TextBlock Text="深色 / 浅色 / 跟随系统（随 Windows 应用模式自动切换），设置页、番茄钟、统计窗、桌宠气泡与右键菜单、托盘菜单同步适配"
+                                       Style="{StaticResource SettingHintStyle}" />
+                        </StackPanel>
+                        <ComboBox Grid.Column="1"
+                                  Width="128"
+                                  VerticalAlignment="Center"
+                                  Margin="12,0,0,0"
+                                  Style="{StaticResource FieldComboBoxStyle}"
+                                  ItemsSource="{Binding ThemeModeOptions}"
+                                  DisplayMemberPath="Label"
+                                  SelectedValuePath="Value"
+                                  SelectedValue="{Binding ThemeMode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    </Grid>
+
+                    <Border Style="{StaticResource RowDividerStyle}" />
+
+                    <StackPanel>
+                        <TextBlock Text="强调色" Style="{StaticResource SettingTitleStyle}" />
+                        <TextBlock Text="用于选中状态、主按钮、柱状图与托盘菜单勾选标记" Style="{StaticResource SettingHintStyle}" />
+                        <ItemsControl ItemsSource="{Binding AccentOptions}" Margin="0,10,0,0">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Command="{Binding DataContext.SetAccentCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding Hex}"
+                                            ToolTip="{Binding Name}"
+                                            Margin="0,0,8,0"
+                                            Cursor="Hand"
+                                            FocusVisualStyle="{x:Null}">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border x:Name="Ring"
+                                                        Padding="3"
+                                                        CornerRadius="17"
+                                                        BorderThickness="2"
+                                                        BorderBrush="Transparent">
+                                                    <Border Width="26"
+                                                            Height="26"
+                                                            CornerRadius="13"
+                                                            Background="{Binding Swatch}">
+                                                        <TextBlock Text="✓"
+                                                                   Foreground="White"
+                                                                   FontSize="12"
+                                                                   FontWeight="Bold"
+                                                                   HorizontalAlignment="Center"
+                                                                   VerticalAlignment="Center"
+                                                                   Visibility="{Binding IsSelected, Converter={StaticResource BoolToVis}}" />
+                                                    </Border>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                        <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                                    </DataTrigger>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="Ring" Property="Opacity" Value="0.85" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Button.Template>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </StackPanel>
+            </ui:Card>
 
             <TextBlock Text="显示" Style="{StaticResource SectionLabelStyle}" />
             <ui:Card Style="{StaticResource SectionCardStyle}">
@@ -153,8 +234,8 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Border Background="#0DFFFFFF"
-                                            BorderBrush="#1FFFFFFF"
+                                    <Border Background="{DynamicResource PanelFillStrongBrush}"
+                                            BorderBrush="{DynamicResource CardBorderBrush}"
                                             BorderThickness="1"
                                             CornerRadius="10"
                                             Padding="10"
@@ -183,7 +264,7 @@
                                                 <Border Width="26"
                                                         Height="26"
                                                         CornerRadius="6"
-                                                        Background="#14FFFFFF"
+                                                        Background="{DynamicResource SubtleFillBrush}"
                                                         Margin="0,0,6,0"
                                                         Visibility="{Binding HasCustomImage, Converter={StaticResource BoolToVis}}"
                                                         ToolTip="当前自定义图片">

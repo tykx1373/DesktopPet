@@ -6,7 +6,7 @@ namespace DesktopPet.Services;
 
 public readonly record struct ReminderTriggerInfo(bool IsSnooze, bool Suppressed);
 
-/// <summary>按设置中的提醒列表调度：支持间隔重复与每日定时，基于真实时钟以正确处理休眠唤醒；支持稍后提醒与免打扰时段。</summary>
+/// <summary>按设置中的提醒列表调度：支持间隔重复与每日定时（可限定星期与工作时段）、稍后提醒与免打扰时段，基于真实时钟以正确处理休眠唤醒。</summary>
 public sealed class ReminderService : IDisposable
 {
     private sealed class Schedule
@@ -151,10 +151,21 @@ public sealed class ReminderService : IDisposable
                 continue;
             }
 
+            // 到点但正处在工作时段之外（例如修改了时段或电脑从睡眠唤醒）：不触发，直接对齐到下一个可用时间
+            if (!IsWithinActiveHours(reminder, now))
+            {
+                schedule.NextDue = AdjustToActiveHours(
+                    reminder.Type == ReminderType.Daily
+                        ? ComputeNextDaily(now, ParseTime(reminder.TimeText, new TimeOnly(9, 0)), reminder.Weekdays)
+                        : now.AddMinutes(Math.Clamp(reminder.IntervalMinutes, 1, 240)),
+                    reminder);
+                continue;
+            }
+
             // 先安排下一次再触发，避免回调期间修改设置造成重复触发
             schedule.NextDue = reminder.Type == ReminderType.Daily
-                ? ComputeNextDaily(now, ParseTime(reminder.TimeText, new TimeOnly(9, 0)))
-                : now.AddMinutes(Math.Clamp(reminder.IntervalMinutes, 1, 240));
+                ? ComputeNextDaily(now, ParseTime(reminder.TimeText, new TimeOnly(9, 0)), reminder.Weekdays)
+                : AdjustToActiveHours(now.AddMinutes(Math.Clamp(reminder.IntervalMinutes, 1, 240)), reminder);
             Fire(reminder, isSnooze: false, now);
         }
 
@@ -190,25 +201,121 @@ public sealed class ReminderService : IDisposable
 
     private static string BuildSignature(ReminderDefinition reminder)
     {
-        return reminder.Type == ReminderType.Daily
-            ? $"D|{reminder.TimeText}"
+        if (reminder.Type == ReminderType.Daily)
+        {
+            return $"D|{reminder.TimeText}|{(int)reminder.Weekdays}";
+        }
+
+        return reminder.ActiveHoursEnabled
+            ? $"I|{reminder.IntervalMinutes:F2}|A|{reminder.ActiveStart}-{reminder.ActiveEnd}"
             : $"I|{reminder.IntervalMinutes:F2}";
     }
 
-    private static DateTime ComputeNextDue(ReminderDefinition reminder, DateTime now)
+    public static DateTime ComputeNextDue(ReminderDefinition reminder, DateTime now)
     {
         if (reminder.Type == ReminderType.Daily)
         {
-            return ComputeNextDaily(now, ParseTime(reminder.TimeText, new TimeOnly(9, 0)));
+            return ComputeNextDaily(now, ParseTime(reminder.TimeText, new TimeOnly(9, 0)), reminder.Weekdays);
         }
 
-        return now.AddMinutes(Math.Clamp(reminder.IntervalMinutes, 1, 240));
+        return AdjustToActiveHours(now.AddMinutes(Math.Clamp(reminder.IntervalMinutes, 1, 240)), reminder);
     }
 
-    private static DateTime ComputeNextDaily(DateTime now, TimeOnly time)
+    /// <summary>按星期掩码找到下一个允许的每日触发时间（含当天）。</summary>
+    public static DateTime ComputeNextDaily(DateTime now, TimeOnly time, WeekdayMask mask = WeekdayMask.All)
     {
+        if (mask == WeekdayMask.None)
+        {
+            mask = WeekdayMask.All;
+        }
+
         var today = now.Date + time.ToTimeSpan();
-        return today > now ? today : today.AddDays(1);
+        for (var offset = 0; offset < 8; offset++)
+        {
+            var candidate = today.AddDays(offset);
+            if (!IsDayAllowed(candidate.DayOfWeek, mask))
+            {
+                continue;
+            }
+
+            if (candidate > now)
+            {
+                return candidate;
+            }
+        }
+
+        // 兜底：理论不会走到（All 一定会在 7 天内命中）
+        return today.AddDays(7);
+    }
+
+    public static bool IsDayAllowed(DayOfWeek day, WeekdayMask mask)
+    {
+        if (mask == WeekdayMask.None)
+        {
+            return true;
+        }
+
+        var flag = day switch
+        {
+            DayOfWeek.Monday => WeekdayMask.Mon,
+            DayOfWeek.Tuesday => WeekdayMask.Tue,
+            DayOfWeek.Wednesday => WeekdayMask.Wed,
+            DayOfWeek.Thursday => WeekdayMask.Thu,
+            DayOfWeek.Friday => WeekdayMask.Fri,
+            DayOfWeek.Saturday => WeekdayMask.Sat,
+            _ => WeekdayMask.Sun,
+        };
+        return (mask & flag) != 0;
+    }
+
+    /// <summary>间隔提醒是否处于允许的工作时段内（未启用或起止相同视为全天允许）。</summary>
+    public static bool IsWithinActiveHours(ReminderDefinition reminder, DateTime time)
+    {
+        if (!reminder.ActiveHoursEnabled || reminder.Type != ReminderType.Interval)
+        {
+            return true;
+        }
+
+        var start = ParseTime(reminder.ActiveStart, new TimeOnly(9, 0));
+        var end = ParseTime(reminder.ActiveEnd, new TimeOnly(18, 0));
+        if (start == end)
+        {
+            return true;
+        }
+
+        var current = TimeOnly.FromDateTime(time);
+        return start < end
+            ? current >= start && current < end
+            : current >= start || current < end;
+    }
+
+    /// <summary>把候选触发时间对齐到工作时段内；落在时段外时推迟到下一个时段开始。</summary>
+    public static DateTime AdjustToActiveHours(DateTime candidate, ReminderDefinition reminder)
+    {
+        if (IsWithinActiveHours(reminder, candidate))
+        {
+            return candidate;
+        }
+
+        var start = ParseTime(reminder.ActiveStart, new TimeOnly(9, 0));
+        var end = ParseTime(reminder.ActiveEnd, new TimeOnly(18, 0));
+        if (start == end)
+        {
+            return candidate;
+        }
+
+        var current = TimeOnly.FromDateTime(candidate);
+        if (start < end)
+        {
+            // 同一天内：早于开始 → 当天开始；晚于结束 → 次日开始
+            var target = current < start
+                ? candidate.Date + start.ToTimeSpan()
+                : candidate.Date.AddDays(1) + start.ToTimeSpan();
+            return target;
+        }
+
+        // 跨夜时段（如 22:00–06:00）：空隙在 [end, start)
+        return candidate.Date + start.ToTimeSpan();
     }
 
     private static TimeOnly ParseTime(string? text, TimeOnly fallback)

@@ -80,7 +80,7 @@
                                   Visibility="{Binding PacksExpanded, Converter={StaticResource BoolToVis}}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Border Background="#14FFFFFF"
+                                <Border Background="{DynamicResource SubtleFillBrush}"
                                         CornerRadius="8"
                                         Padding="10,7"
                                         Margin="0,6,0,0">
@@ -156,8 +156,8 @@
                     <ItemsControl ItemsSource="{Binding CustomPetGroups}" Margin="0,4,0,0">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Border Background="#0FFFFFFF"
-                                        BorderBrush="#1FFFFFFF"
+                                <Border Background="{DynamicResource PanelFillBrush}"
+                                        BorderBrush="{DynamicResource CardBorderBrush}"
                                         BorderThickness="1"
                                         CornerRadius="8"
                                         Padding="8"
@@ -186,7 +186,7 @@
                                                       Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVis}}">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
-                                                    <Border Background="#14FFFFFF"
+                                                    <Border Background="{DynamicResource SubtleFillBrush}"
                                                             CornerRadius="8"
                                                             Padding="8,6"
                                                             Margin="0,4,0,0">
@@ -264,23 +264,34 @@
                     <TextBlock Style="{StaticResource CardTitleStyle}">
                         <Run Text="当前形象的动作 · " /><Run Text="{Binding CurrentPetName, Mode=OneWay}" />
                     </TextBlock>
-                    <TextBlock Text="可导入图片 / GIF 作为新动作，或删除任意内置 / 自定义动作；删除内置动作后可用「恢复默认动作」找回，自定义动作可导出为 .zip 素材包" Style="{StaticResource HintTextStyle}" />
-                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                    <TextBlock Text="可导入图片 / GIF 作为新动作（支持多选或整个文件夹批量导入）；每个动作可启用 / 停用并设置出现权重；删除内置动作后可用「恢复默认动作」找回，自定义动作可导出为 .zip 素材包" Style="{StaticResource HintTextStyle}" />
+                    <WrapPanel Margin="0,12,0,0">
                         <Button Content="导入动作…"
                                 Command="{Binding ImportReactionCommand}"
                                 Padding="14,6"
-                                Margin="0,0,8,0" />
+                                Margin="0,0,8,4" />
+                        <Button Content="批量导入动作…"
+                                Command="{Binding ImportReactionsCommand}"
+                                Padding="14,6"
+                                Margin="0,0,8,4"
+                                ToolTip="一次选择多张图片 / GIF，每张各生成一个动作并添加到当前形象" />
+                        <Button Content="从文件夹导入动作…"
+                                Command="{Binding ImportReactionFolderCommand}"
+                                Style="{StaticResource SecondaryButtonStyle}"
+                                Margin="0,0,8,4"
+                                ToolTip="选择文件夹，把其中每张 PNG / JPG / BMP / GIF 各导入为一个动作（不含子文件夹）" />
                         <Button Content="恢复默认动作"
                                 Command="{Binding RestoreReactionsCommand}"
                                 Style="{StaticResource SecondaryButtonStyle}"
+                                Margin="0,0,0,4"
                                 IsEnabled="{Binding HasRemovedReactions}" />
-                    </StackPanel>
+                    </WrapPanel>
 
                     <ItemsControl ItemsSource="{Binding ReactionGroups}" Margin="0,4,0,0">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Border Background="#0FFFFFFF"
-                                        BorderBrush="#1FFFFFFF"
+                                <Border Background="{DynamicResource PanelFillBrush}"
+                                        BorderBrush="{DynamicResource CardBorderBrush}"
                                         BorderThickness="1"
                                         CornerRadius="8"
                                         Padding="8"
@@ -309,16 +320,28 @@
                                                       Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVis}}">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
-                                                    <Border Background="#14FFFFFF"
+                                                    <Border Background="{DynamicResource SubtleFillBrush}"
                                                             CornerRadius="8"
-                                                            Padding="10,7"
+                                                            Padding="8,6"
                                                             Margin="0,4,0,0">
                                                         <Grid>
                                                             <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="Auto" />
                                                                 <ColumnDefinition Width="*" />
                                                                 <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="Auto" />
                                                             </Grid.ColumnDefinitions>
-                                                            <StackPanel VerticalAlignment="Center">
+                                                            <Border Width="38"
+                                                                    Height="38"
+                                                                    CornerRadius="6"
+                                                                    Background="{DynamicResource PanelFillStrongBrush}"
+                                                                    VerticalAlignment="Center">
+                                                                <Image Source="{Binding Preview}"
+                                                                       Stretch="Uniform"
+                                                                       RenderOptions.BitmapScalingMode="HighQuality" />
+                                                            </Border>
+                                                            <StackPanel Grid.Column="1" Margin="8,0,6,0" VerticalAlignment="Center">
                                                                 <TextBlock Text="{Binding Name}"
                                                                            FontSize="13"
                                                                            TextTrimming="CharacterEllipsis"
@@ -326,26 +349,46 @@
                                                                 <TextBlock Text="{Binding DetailText}"
                                                                            Margin="0,2,0,0"
                                                                            FontSize="11"
+                                                                           TextTrimming="CharacterEllipsis"
                                                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                                                             </StackPanel>
-                                                            <StackPanel Grid.Column="1"
+                                                            <ui:ToggleSwitch Grid.Column="2"
+                                                                             VerticalAlignment="Center"
+                                                                             Margin="0,0,6,0"
+                                                                             ToolTip="启用 / 停用该动作（停用后不参与点击随机、空闲自动互动与贴边动作）"
+                                                                             IsChecked="{Binding Enabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                                            <ComboBox Grid.Column="3"
+                                                                      Width="76"
+                                                                      Height="32"
+                                                                      VerticalAlignment="Center"
+                                                                      Margin="0,0,8,0"
+                                                                      FontSize="12"
+                                                                      ToolTip="出现权重：较少（40%）/ 普通（100%）/ 常驻（220%）"
+                                                                      ItemsSource="{Binding WeightOptions}"
+                                                                      DisplayMemberPath="Label"
+                                                                      SelectedValuePath="Value"
+                                                                      SelectedValue="{Binding Weight, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                                            <StackPanel Grid.Column="4"
                                                                         Orientation="Horizontal"
                                                                         VerticalAlignment="Center">
                                                                 <Button Content="导出"
                                                                         Style="{StaticResource SecondaryButtonStyle}"
-                                                                        Margin="0,0,6,0"
+                                                                        Padding="9,0"
+                                                                        Margin="0,0,4,0"
                                                                         ToolTip="把该自定义动作导出为可再次导入的 .zip 动作素材包"
                                                                         Visibility="{Binding IsCustom, Converter={StaticResource BoolToVis}}"
                                                                         Command="{Binding DataContext.ExportCustomReactionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                                         CommandParameter="{Binding Id}" />
                                                                 <Button Content="打开文件夹"
                                                                         Style="{StaticResource SecondaryButtonStyle}"
-                                                                        Margin="0,0,6,0"
+                                                                        Padding="9,0"
+                                                                        Margin="0,0,4,0"
                                                                         ToolTip="打开该动作对应资源文件所在文件夹（程序效果动作会定位到当前形象目录）"
                                                                         Command="{Binding DataContext.OpenReactionFolderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                                         CommandParameter="{Binding Id}" />
                                                                 <Button Content="删除"
                                                                         Style="{StaticResource DangerButtonStyle}"
+                                                                        Padding="9,0"
                                                                         Command="{Binding DataContext.DeleteReactionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                                         CommandParameter="{Binding Id}" />
                                                             </StackPanel>

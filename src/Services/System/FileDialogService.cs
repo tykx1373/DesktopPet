@@ -77,7 +77,7 @@ public sealed class FileDialogService
         return dialog.ShowDialog() == true ? dialog.FileName : null;
     }
 
-    public string? PickBackupFile()
+    public string? PickBackupFile(string? initialDirectory = null)
     {
         var dialog = new OpenFileDialog
         {
@@ -86,16 +86,35 @@ public sealed class FileDialogService
             Multiselect = false,
             CheckFileExists = true,
         };
+        if (!string.IsNullOrWhiteSpace(initialDirectory) && System.IO.Directory.Exists(initialDirectory))
+        {
+            dialog.InitialDirectory = initialDirectory;
+        }
+
         return dialog.ShowDialog() == true ? dialog.FileName : null;
     }
 
-    public string? SaveZipFile(string defaultFileName)
+    public string? SaveZipFile(string defaultFileName, string title = "导出素材包")
     {
         var dialog = new SaveFileDialog
         {
-            Title = "导出素材包",
-            Filter = "素材包 (*.zip)|*.zip",
+            Title = title,
+            Filter = "压缩包 (*.zip)|*.zip",
             DefaultExt = ".zip",
+            AddExtension = true,
+            OverwritePrompt = true,
+            FileName = defaultFileName,
+        };
+        return dialog.ShowDialog() == true ? dialog.FileName : null;
+    }
+
+    public string? SaveCsvFile(string defaultFileName)
+    {
+        var dialog = new SaveFileDialog
+        {
+            Title = "导出统计 CSV",
+            Filter = "CSV 表格 (*.csv)|*.csv",
+            DefaultExt = ".csv",
             AddExtension = true,
             OverwritePrompt = true,
             FileName = defaultFileName,

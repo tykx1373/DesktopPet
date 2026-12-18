@@ -136,6 +136,97 @@ public sealed class StatsService
         return list;
     }
 
+    /// <summary>最近 N 天的完整每日统计（专注 + 分类提醒次数），按日期从旧到新。</summary>
+    public IReadOnlyList<StatsDay> GetRecentDays(int days = 30)
+    {
+        days = Math.Clamp(days, 1, KeepDays);
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        var list = new List<StatsDay>(days);
+        for (var i = days - 1; i >= 0; i--)
+        {
+            var date = today.AddDays(-i);
+            var key = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            var source = _data.Days.TryGetValue(key, out var day) ? day : new DailyStats();
+            var reminders = new Dictionary<ReminderCategory, int>();
+            foreach (var category in Enum.GetValues<ReminderCategory>())
+            {
+                reminders[category] = GetReminderCount(source, category);
+            }
+
+            list.Add(new StatsDay(date, source.FocusRounds, source.FocusMinutes, reminders));
+        }
+
+        return list;
+    }
+
+    /// <summary>最近 N 天各分类提醒次数合计。</summary>
+    public IReadOnlyDictionary<ReminderCategory, int> GetReminderTotals(int days = 7)
+    {
+        var totals = new Dictionary<ReminderCategory, int>();
+        foreach (var category in Enum.GetValues<ReminderCategory>())
+        {
+            totals[category] = 0;
+        }
+
+        foreach (var day in GetRecentDays(days))
+        {
+            foreach (var (category, count) in day.Reminders)
+            {
+                totals[category] = totals.GetValueOrDefault(category) + count;
+            }
+        }
+
+        return totals;
+    }
+
+    public bool IsGoalCelebratedToday => Today().GoalCelebrated;
+
+    public void MarkGoalCelebratedToday()
+    {
+        var day = Today();
+        if (day.GoalCelebrated)
+        {
+            return;
+        }
+
+        day.GoalCelebrated = true;
+        Save();
+        Changed?.Invoke();
+    }
+
+    /// <summary>导出最近 N 天统计为 CSV（UTF-8 带 BOM，可直接用 Excel 打开）。</summary>
+    public int ExportCsv(string path, int days = 30)
+    {
+        var rows = GetRecentDays(days);
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine("日期,专注轮数,专注分钟,喝水,久坐,护眼,拉伸,其他");
+        foreach (var row in rows)
+        {
+            var water = row.Reminders.GetValueOrDefault(ReminderCategory.Water);
+            var sit = row.Reminders.GetValueOrDefault(ReminderCategory.Sit);
+            var eye = row.Reminders.GetValueOrDefault(ReminderCategory.Eye);
+            var stretch = row.Reminders.GetValueOrDefault(ReminderCategory.Stretch);
+            var other = row.Reminders.GetValueOrDefault(ReminderCategory.General);
+            sb.AppendLine(string.Create(
+                CultureInfo.InvariantCulture,
+                $"{row.Date:yyyy-MM-dd},{row.FocusRounds},{row.FocusMinutes},{water},{sit},{eye},{stretch},{other}"));
+        }
+
+        var dir = Path.GetDirectoryName(path);
+        if (!string.IsNullOrEmpty(dir))
+        {
+            Directory.CreateDirectory(dir);
+        }
+
+        File.WriteAllText(path, sb.ToString(), new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+        return rows.Count;
+    }
+
+    private static int GetReminderCount(DailyStats day, ReminderCategory category)
+    {
+        return day.Reminders.TryGetValue(category.ToString(), out var count) ? count : 0;
+    }
+
     public (int Rounds, int Minutes) GetFocusTotals(int days)
     {
         var list = GetRecentFocusDays(days);

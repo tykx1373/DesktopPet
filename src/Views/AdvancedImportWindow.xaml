@@ -151,7 +151,7 @@
                         <ItemsControl x:Name="ActionsList" Margin="0,2,0,0">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Border Background="#14FFFFFF"
+                                    <Border Background="{DynamicResource SubtleFillBrush}"
                                             CornerRadius="8"
                                             Padding="10"
                                             Margin="0,8,0,0">
@@ -237,7 +237,7 @@
                 <TextBlock x:Name="ErrorText"
                            VerticalAlignment="Center"
                            Margin="0,0,12,0"
-                           Foreground="#FFFF6B6B"
+                           Foreground="{DynamicResource DangerBrush}"
                            TextWrapping="Wrap" />
                 <StackPanel Grid.Column="1" Orientation="Horizontal">
                     <Button Content="取消"

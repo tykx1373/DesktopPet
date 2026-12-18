@@ -10,9 +10,27 @@
                 <ui:ControlsDictionary />
             </ResourceDictionary.MergedDictionaries>
 
+            <!-- 主题画刷默认值（深色），运行时由 ThemeService 按主题 / 强调色覆盖 -->
+            <SolidColorBrush x:Key="AccentBrush" Color="#FF60A5FA" />
+            <SolidColorBrush x:Key="AccentSoftBrush" Color="#3860A5FA" />
+            <SolidColorBrush x:Key="AccentForegroundBrush" Color="#FF0F172A" />
+            <SolidColorBrush x:Key="SubtleFillBrush" Color="#14FFFFFF" />
+            <SolidColorBrush x:Key="SubtleFillHoverBrush" Color="#24FFFFFF" />
+            <SolidColorBrush x:Key="PanelFillBrush" Color="#0FFFFFFF" />
+            <SolidColorBrush x:Key="PanelFillStrongBrush" Color="#0DFFFFFF" />
+            <SolidColorBrush x:Key="CardBorderBrush" Color="#1FFFFFFF" />
+            <SolidColorBrush x:Key="CardBorderStrongBrush" Color="#22FFFFFF" />
+            <SolidColorBrush x:Key="DividerBrush" Color="#1AFFFFFF" />
+            <SolidColorBrush x:Key="PopupSurfaceBrush" Color="#F52B2B33" />
+            <SolidColorBrush x:Key="PopupBorderBrush" Color="#40FFFFFF" />
+            <SolidColorBrush x:Key="PopupTextBrush" Color="#F2F2F5" />
+            <SolidColorBrush x:Key="PopupSecondaryTextBrush" Color="#9E9EA8" />
+            <SolidColorBrush x:Key="DangerBrush" Color="#FFF87171" />
+            <SolidColorBrush x:Key="DangerSoftBrush" Color="#33F87171" />
+
             <Style x:Key="ChipButtonStyle" TargetType="Button">
-                <Setter Property="Background" Value="#14FFFFFF" />
-                <Setter Property="BorderBrush" Value="#26FFFFFF" />
+                <Setter Property="Background" Value="{DynamicResource SubtleFillBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource CardBorderStrongBrush}" />
                 <Setter Property="BorderThickness" Value="1" />
                 <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
                 <Setter Property="FontSize" Value="12" />
@@ -33,7 +51,7 @@
                             </Border>
                             <ControlTemplate.Triggers>
                                 <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="Bd" Property="Background" Value="#24FFFFFF" />
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillHoverBrush}" />
                                 </Trigger>
                                 <Trigger Property="IsPressed" Value="True">
                                     <Setter TargetName="Bd" Property="Opacity" Value="0.75" />
@@ -89,7 +107,7 @@
             </Style>
             <Style x:Key="RowDividerStyle" TargetType="Border">
                 <Setter Property="Height" Value="1" />
-                <Setter Property="Background" Value="#1AFFFFFF" />
+                <Setter Property="Background" Value="{DynamicResource DividerBrush}" />
                 <Setter Property="Margin" Value="0,12,0,12" />
             </Style>
             <Style x:Key="StatValueStyle" TargetType="TextBlock">
@@ -141,7 +159,7 @@
                 <Setter Property="Height" Value="34" />
                 <Setter Property="Padding" Value="12,0" />
                 <Setter Property="FontSize" Value="12" />
-                <Setter Property="Foreground" Value="#FFF87171" />
+                <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
             </Style>
         </ResourceDictionary>
     </Application.Resources>

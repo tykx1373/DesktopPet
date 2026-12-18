@@ -28,6 +28,24 @@
 
                     <Border Style="{StaticResource RowDividerStyle}" />
 
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="启动时自动检查更新" Style="{StaticResource SettingTitleStyle}" />
+                            <TextBlock Text="启动约 10 秒后静默检查 GitHub Release，发现新版本时用托盘气泡提示一次（同一版本不会重复提醒），点击气泡打开下载页"
+                                       Style="{StaticResource SettingHintStyle}" />
+                        </StackPanel>
+                        <ui:ToggleSwitch Grid.Column="1"
+                                         VerticalAlignment="Center"
+                                         Margin="12,0,0,0"
+                                         IsChecked="{Binding AutoCheckUpdate, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    </Grid>
+
+                    <Border Style="{StaticResource RowDividerStyle}" />
+
                     <StackPanel>
                         <TextBlock Text="托盘常驻" Style="{StaticResource SettingTitleStyle}" />
                         <TextBlock Text="程序常驻系统托盘，关闭设置窗口只会隐藏不会退出；双击托盘图标打开设置，右键菜单可显示 / 隐藏桌宠、稍后提醒、切换形象、番茄钟、静音提醒、锁定桌宠与退出。"
@@ -99,7 +117,7 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel>
                             <TextBlock Text="配置文件" Style="{StaticResource SettingTitleStyle}" />
-                            <TextBlock Text="保存形象、行为、提醒、音效、快捷键与停靠区等全部设置" Style="{StaticResource SettingHintStyle}" />
+                            <TextBlock Text="保存形象、行为、提醒、音效、快捷键、主题与停靠区等全部设置" Style="{StaticResource SettingHintStyle}" />
                             <TextBlock Text="{Binding SettingsPath}"
                                        Margin="0,5,0,0"
                                        FontSize="11"
@@ -118,15 +136,73 @@
 
                     <StackPanel>
                         <TextBlock Text="备份与迁移" Style="{StaticResource SettingTitleStyle}" />
-                        <TextBlock Text="把设置、统计、素材包、自定义形象 / 动作与提示音打包为 .zip；恢复时覆盖同名内容，备份中没有的会保留（不包含日志与内置资源）"
+                        <TextBlock Text="完整备份包含设置、统计、素材包、自定义形象 / 动作与提示音；轻量备份只含设置与统计，适合快速迁移（均不包含日志与内置资源）"
                                    Style="{StaticResource SettingHintStyle}" />
                         <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
                             <Button Content="导出备份…"
                                     Command="{Binding ExportBackupCommand}"
                                     Style="{StaticResource SecondaryButtonStyle}"
-                                    Margin="0,0,8,0" />
+                                    Margin="0,0,8,0"
+                                    ToolTip="完整备份：设置、统计与全部素材" />
                             <Button Content="从备份恢复…"
                                     Command="{Binding RestoreBackupCommand}"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    Margin="0,0,8,0" />
+                            <Button Content="导出设置（轻量）…"
+                                    Command="{Binding ExportSettingsOnlyCommand}"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    ToolTip="只导出 settings.json、stats.json 与元数据，不含素材" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <Border Style="{StaticResource RowDividerStyle}" />
+
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="自动备份" Style="{StaticResource SettingTitleStyle}" />
+                                <TextBlock Text="每天首次启动与退出时自动保存一份设置与统计（不打包素材），同一天覆盖为最新"
+                                           Style="{StaticResource SettingHintStyle}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                                <TextBlock Text="保留"
+                                           VerticalAlignment="Center"
+                                           Margin="0,0,6,0"
+                                           FontSize="12"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                <ComboBox Width="86"
+                                          Style="{StaticResource FieldComboBoxStyle}"
+                                          ItemsSource="{Binding KeepCountOptions}"
+                                          DisplayMemberPath="Label"
+                                          SelectedValuePath="Value"
+                                          SelectedValue="{Binding AutoBackupKeepCount, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                <ui:ToggleSwitch VerticalAlignment="Center"
+                                                 Margin="12,0,0,0"
+                                                 ToolTip="开启 / 关闭每日自动备份"
+                                                 IsChecked="{Binding AutoBackupEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock Text="{Binding BackupSummary}"
+                                   Margin="0,8,0,0"
+                                   FontSize="11"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   TextWrapping="Wrap" />
+                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                            <Button Content="立即备份"
+                                    Command="{Binding BackupNowCommand}"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    Margin="0,0,8,0" />
+                            <Button Content="恢复自动备份…"
+                                    Command="{Binding RestoreAutoBackupCommand}"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    Margin="0,0,8,0"
+                                    ToolTip="从 backups 文件夹选择一份自动备份恢复（只覆盖设置与统计）" />
+                            <Button Content="打开备份文件夹"
+                                    Command="{Binding OpenBackupFolderCommand}"
                                     Style="{StaticResource SecondaryButtonStyle}" />
                         </StackPanel>
                     </StackPanel>
@@ -139,8 +215,8 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="运行日志" Style="{StaticResource SettingTitleStyle}" />
-                            <TextBlock Text="按天记录启动、资源加载、导入、检查更新与异常；单个文件超 2 MB 自动滚动，保留 14 天。反馈 Bug 时可附上最近几天的日志。"
+                            <TextBlock Text="运行日志与诊断" Style="{StaticResource SettingTitleStyle}" />
+                            <TextBlock Text="按天记录启动、资源加载、导入、提醒、自动备份与异常，单个文件超 2 MB 自动滚动并保留 14 天。反馈问题时可用「导出诊断包」一次性打包最近日志、脱敏设置与统计摘要。"
                                        Style="{StaticResource SettingHintStyle}" />
                             <TextBlock Text="{Binding LogPath}"
                                        Margin="0,5,0,0"
@@ -148,12 +224,16 @@
                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                        TextWrapping="Wrap" />
                         </StackPanel>
-                        <Button Grid.Column="1"
-                                Content="打开日志文件夹"
-                                Command="{Binding OpenLogFolderCommand}"
-                                Style="{StaticResource SecondaryButtonStyle}"
-                                VerticalAlignment="Center"
-                                Margin="12,0,0,0" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                            <Button Content="导出诊断包…"
+                                    Command="{Binding ExportDiagnosticCommand}"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    Margin="0,0,8,0"
+                                    ToolTip="打包最近 3 天日志、脱敏设置、统计摘要与版本 / 系统信息，便于反馈问题" />
+                            <Button Content="打开日志文件夹"
+                                    Command="{Binding OpenLogFolderCommand}"
+                                    Style="{StaticResource SecondaryButtonStyle}" />
+                        </StackPanel>
                     </Grid>
                 </StackPanel>
             </ui:Card>

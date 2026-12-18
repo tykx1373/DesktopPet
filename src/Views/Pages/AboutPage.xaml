@@ -12,7 +12,7 @@
                     <Border Width="84"
                             Height="84"
                             CornerRadius="18"
-                            Background="#1FFFFFFF"
+                            Background="{DynamicResource CardBorderBrush}"
                             Padding="8">
                         <Image Source="pack://application:,,,/assets/app.ico"
                                RenderOptions.BitmapScalingMode="HighQuality" />

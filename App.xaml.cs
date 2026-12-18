@@ -26,13 +26,19 @@ public partial class App : Application
     private HotkeyService? _hotkeys;
     private ParticleAssetService? _particleAssets;
     private FullscreenWatcherService? _fullscreenWatcher;
+    private AutoBackupService? _autoBackup;
+    private UpdateService? _updates;
+    private DispatcherTimer? _startupUpdateTimer;
+    private readonly List<ReminderDefinition> _pendingFocusReminders = [];
     private bool _hiddenByFullscreen;
     private bool _petLocked;
     private bool? _gpuAccelerationApplied;
+    private string? _themeAppliedKey;
     private TrayIconService? _tray;
     private PetWindow? _petWindow;
     private SettingsWindow? _settingsWindow;
     private PomodoroWindow? _pomodoroWindow;
+    private StatsWindow? _statsWindow;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -52,6 +58,15 @@ public partial class App : Application
             return;
         }
 
+        if (e.Args.Contains("--selftest"))
+        {
+            var ok = SelfTestService.Run(paths);
+            LogService.Info(ok ? "自检完成：全部通过" : "自检完成：存在失败项");
+            Environment.ExitCode = ok ? 0 : 1;
+            Shutdown();
+            return;
+        }
+
         _singleInstance = new SingleInstanceService();
         if (!_singleInstance.IsFirstInstance)
         {
@@ -66,12 +81,21 @@ public partial class App : Application
 
         _singleInstance.ActivationRequested += OnActivationRequested;
 
-        ApplicationThemeManager.Apply(ApplicationTheme.Dark);
-
         _settings = new SettingsService(paths);
         _settings.Load();
+        ApplyThemeFromSettings();
         _settings.Changed += ApplyGpuAcceleration;
+        _settings.Changed += ApplyThemeFromSettings;
         ApplyGpuAcceleration();
+        try
+        {
+            Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
+        }
+        catch
+        {
+            // 系统事件订阅失败不影响运行
+        }
+
         _autoStart = new AutoStartService();
 
         var customAssets = new CustomAssetService(_settings);
@@ -88,6 +112,8 @@ public partial class App : Application
         _wander = new WanderService(_petWindow, _settings);
         _sound = new SoundService(_settings);
         _stats = new StatsService(_settings);
+        _autoBackup = new AutoBackupService(_settings, backupService);
+        var diagnosticService = new DiagnosticService(_settings, _stats);
         _reminder = new ReminderService(_settings);
         _reminder.ReminderDue += OnReminderDue;
         _petViewModel = new PetViewModel(_library, _settings, _wander, _sound);
@@ -95,6 +121,8 @@ public partial class App : Application
         _particleAssets = new ParticleAssetService(_settings);
         var exportService = new AssetExportService(_settings);
         var checkService = new AssetCheckService(_settings);
+        var dialogs = new FileDialogService();
+        _updates = new UpdateService();
         _hotkeys = new HotkeyService(_settings)
         {
             TogglePet = TogglePetVisibility,
@@ -108,8 +136,8 @@ public partial class App : Application
             _autoStart,
             libraryManager,
             new ShellService(),
-            new FileDialogService(),
-            new UpdateService(),
+            dialogs,
+            _updates,
             advancedPackBuilder,
             backupService,
             _pomodoro,
@@ -119,15 +147,19 @@ public partial class App : Application
             _reminder,
             exportService,
             checkService,
+            _autoBackup,
+            diagnosticService,
             ShowSettingsWindow,
             ExitApplication,
             EnsurePetVisibility,
             OnPreviewReminder,
             () => _petWindow?.ResetToDefaultPosition(),
             () => _hotkeys?.ApplyBindings() ?? Array.Empty<string>(),
-            () => _petWindow?.GetPetCenterDip());
+            () => _petWindow?.GetPetCenterDip(),
+            ShowStatsWindow);
         _settingsWindow = new SettingsWindow(_settingsViewModel);
         _pomodoroWindow = new PomodoroWindow(_settingsViewModel.Pomodoro);
+        _statsWindow = new StatsWindow(new StatsViewModel(_settings, _stats, dialogs));
         _petWindow.PomodoroRequested = ShowPomodoroWindow;
         _petWindow.Attach(_petViewModel, _settingsViewModel, _wander, _particleAssets, _settings);
         _petViewModel.VisibilityGuard = () => _petWindow.IsVisible;
@@ -139,6 +171,7 @@ public partial class App : Application
         _petViewModel.NextPetRequested = RotateToNextPet;
 
         _pomodoro.PhaseCompleted += OnPomodoroPhaseCompleted;
+        _pomodoro.StateChanged += OnPomodoroStateChanged;
 
         _fullscreenWatcher = new FullscreenWatcherService(_settings);
         _fullscreenWatcher.FullscreenChanged += OnFullscreenChanged;
@@ -167,6 +200,28 @@ public partial class App : Application
             () => SetPetLocked(!_petLocked),
             ExitApplication);
 
+        if (_settings.Current.AutoCheckUpdate)
+        {
+            _startupUpdateTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
+            _startupUpdateTimer.Tick += OnStartupUpdateTimerTick;
+            _startupUpdateTimer.Start();
+        }
+
+        if (_settings.Current.AutoBackupEnabled)
+        {
+            try
+            {
+                if (_autoBackup?.EnsureToday() == true)
+                {
+                    LogService.Info("已创建今日自动备份");
+                }
+            }
+            catch (Exception ex)
+            {
+                LogService.Warn("自动备份失败", ex);
+            }
+        }
+
         if (e.Args.Contains("--settings") || _library.Pets.Count == 0)
         {
             ShowSettingsWindow();
@@ -176,6 +231,111 @@ public partial class App : Application
         {
             ShowPomodoroWindow();
         }
+
+        if (e.Args.Contains("--stats"))
+        {
+            ShowStatsWindow();
+        }
+    }
+
+    private async void OnStartupUpdateTimerTick(object? sender, EventArgs e)
+    {
+        _startupUpdateTimer?.Stop();
+        if (_startupUpdateTimer != null)
+        {
+            _startupUpdateTimer.Tick -= OnStartupUpdateTimerTick;
+            _startupUpdateTimer = null;
+        }
+
+        await CheckUpdatesOnStartupAsync();
+    }
+
+    private async Task CheckUpdatesOnStartupAsync()
+    {
+        if (_updates == null || _settings == null)
+        {
+            return;
+        }
+
+        try
+        {
+            var result = await _updates.CheckAsync();
+            if (!result.Success)
+            {
+                LogService.Info($"启动自动检查更新失败：{result.Message}");
+                return;
+            }
+
+            if (!result.HasUpdate)
+            {
+                LogService.Info($"启动自动检查更新：当前已是最新版本 {result.CurrentVersion}");
+                return;
+            }
+
+            if (string.Equals(_settings.Current.LastNotifiedUpdateVersion, result.LatestVersion, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            LogService.Info($"启动自动检查更新：发现新版本 {result.LatestVersion}（当前 {result.CurrentVersion}）");
+            _settings.Current.LastNotifiedUpdateVersion = result.LatestVersion;
+            _settings.ApplyChange();
+            var releaseUrl = result.ReleaseUrl;
+            _tray?.ShowBalloon(
+                $"发现新版本 {result.LatestVersion}",
+                $"当前版本 {result.CurrentVersion}，点击查看更新说明并下载。",
+                () =>
+                {
+                    try
+                    {
+                        new ShellService().OpenUrl(releaseUrl);
+                    }
+                    catch (Exception ex)
+                    {
+                        LogService.Warn("打开 Release 页面失败", ex);
+                    }
+                });
+        }
+        catch (Exception ex)
+        {
+            LogService.Warn("启动自动检查更新异常", ex);
+        }
+    }
+
+    private void OnUserPreferenceChanged(object sender, Microsoft.Win32.UserPreferenceChangedEventArgs e)
+    {
+        if (_settings == null || _settings.Current.Theme != AppThemeMode.System)
+        {
+            return;
+        }
+
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            _themeAppliedKey = null;
+            ApplyThemeFromSettings();
+        }));
+    }
+
+    /// <summary>按设置应用深色 / 浅色 / 跟随系统主题与强调色（即时生效，包含托盘菜单）。</summary>
+    private void ApplyThemeFromSettings()
+    {
+        if (_settings == null)
+        {
+            return;
+        }
+
+        var isLight = ThemeService.ResolveIsLight(_settings.Current.Theme);
+        var accent = ThemeService.GetAccentColor(_settings.Current);
+        var key = $"{(_settings.Current.Theme)}|{(isLight ? "L" : "D")}|{accent}";
+        if (_themeAppliedKey == key)
+        {
+            return;
+        }
+
+        _themeAppliedKey = key;
+        var actualLight = ThemeService.Apply(_settings.Current.Theme, _settings.Current.AccentColor);
+        _tray?.ApplyTheme(actualLight, accent);
+        LogService.Info($"界面主题：{(_settings.Current.Theme == AppThemeMode.System ? $"跟随系统（{(actualLight ? "浅色" : "深色")}）" : (actualLight ? "浅色" : "深色"))}，强调色={_settings.Current.AccentColor}");
     }
 
     private bool DeliverNotice(
@@ -244,6 +404,23 @@ public partial class App : Application
             return;
         }
 
+        if (_pomodoro?.Phase == PomodoroPhase.Focus && _settings != null)
+        {
+            var mode = _settings.Current.Pomodoro.FocusReminderMode;
+            if (mode == FocusReminderMode.Silent)
+            {
+                LogService.Info($"专注静默跳过提醒：{reminder.Name}（{reminder.Message}）");
+                return;
+            }
+
+            if (mode == FocusReminderMode.DelayToBreak)
+            {
+                _pendingFocusReminders.Add(reminder);
+                LogService.Info($"专注期间暂存提醒（休息时提示）：{reminder.Name}");
+                return;
+            }
+        }
+
         LogService.Info(info.IsSnooze
             ? $"稍后提醒触发：{reminder.Name}（{reminder.Message}）"
             : $"触发提醒：{reminder.Name}（{reminder.Message}）");
@@ -260,6 +437,77 @@ public partial class App : Application
         }
 
         _stats?.RecordReminder(reminder);
+    }
+
+    private void OnPomodoroStateChanged()
+    {
+        if (_pomodoro == null)
+        {
+            return;
+        }
+
+        if (_pomodoro.Phase == PomodoroPhase.Idle)
+        {
+            if (_pendingFocusReminders.Count > 0)
+            {
+                // 延后清理：自然完成且未开启自动休息时，PhaseCompleted 会同步消费暂存提醒；只有重置 / 停止才丢弃
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (_pomodoro?.Phase == PomodoroPhase.Idle && _pendingFocusReminders.Count > 0)
+                    {
+                        LogService.Info($"番茄钟已重置/停止，丢弃 {_pendingFocusReminders.Count} 条暂存提醒");
+                        _pendingFocusReminders.Clear();
+                    }
+                }));
+            }
+
+            return;
+        }
+
+        if (_pomodoro.Phase is PomodoroPhase.Break or PomodoroPhase.LongBreak && _pendingFocusReminders.Count > 0)
+        {
+            // 延后到当前调用栈之后：自然完成时由 PhaseCompleted 合并进完成提示，只有「跳过」会走这里单独补发
+            Dispatcher.BeginInvoke(new Action(DeliverPendingFocusReminders));
+        }
+    }
+
+    private string? TakePendingFocusMessage()
+    {
+        if (_pendingFocusReminders.Count == 0)
+        {
+            return null;
+        }
+
+        var list = _pendingFocusReminders.ToList();
+        _pendingFocusReminders.Clear();
+        foreach (var reminder in list)
+        {
+            _stats?.RecordReminder(reminder);
+        }
+
+        var names = list.Select(r => r.Name).Distinct().ToList();
+        var namesText = string.Join("、", names);
+        LogService.Info($"专注期间暂存的提醒已补发 {list.Count} 条：{namesText}");
+        return names.Count == 1
+            ? $"专注期间提醒：{names[0]}"
+            : $"专注期间有 {names.Count} 条提醒：{namesText}";
+    }
+
+    private void DeliverPendingFocusReminders()
+    {
+        var message = TakePendingFocusMessage();
+        if (message == null)
+        {
+            return;
+        }
+
+        DeliverNotice(
+            "桌面宠物 · 专注期间提醒",
+            message,
+            ReminderStyle.General,
+            false,
+            SoundSlot.Reminder,
+            ShowPetFromTrayNotification);
     }
 
     private void OnPreviewReminder(ReminderDefinition reminder)
@@ -347,19 +595,44 @@ public partial class App : Application
         var pomodoro = _settings?.Current.Pomodoro;
         if (finished == PomodoroPhase.Focus)
         {
-            LogService.Info("番茄钟：专注结束，进入休息");
+            var before = _stats?.TodayFocusRounds ?? 0;
+            _stats?.RecordFocus((int)Math.Round(pomodoro?.FocusMinutes ?? 25));
+            var message = pomodoro?.FocusDoneMessage ?? "专注完成，休息一下吧～";
+            if (pomodoro is { DailyGoalEnabled: true } && _stats != null)
+            {
+                var goal = Math.Clamp(pomodoro.DailyGoalRounds, 1, 12);
+                if (before < goal && _stats.TodayFocusRounds >= goal && !_stats.IsGoalCelebratedToday)
+                {
+                    _stats.MarkGoalCelebratedToday();
+                    message += $" 今日目标 {goal} 轮已达成！";
+                    LogService.Info($"番茄钟：达成今日专注目标 {goal} 轮");
+                }
+            }
+
+            var pending = TakePendingFocusMessage();
+            if (pending != null)
+            {
+                message += "\n" + pending;
+            }
+
+            var nextPhase = _pomodoro?.Phase ?? PomodoroPhase.Idle;
+            LogService.Info(nextPhase switch
+            {
+                PomodoroPhase.LongBreak => "番茄钟：专注结束，进入长休息",
+                PomodoroPhase.Break => "番茄钟：专注结束，进入休息",
+                _ => "番茄钟：专注结束，回到待机",
+            });
             DeliverNotice(
                 "桌面宠物 · 番茄钟",
-                pomodoro?.FocusDoneMessage ?? "专注完成，休息一下吧～",
+                message,
                 ReminderStyle.Stretch,
                 pomodoro?.SoundEnabled ?? true,
                 SoundSlot.Pomodoro,
                 ShowPomodoroWindow);
-            _stats?.RecordFocus((int)Math.Round(pomodoro?.FocusMinutes ?? 25));
         }
         else
         {
-            LogService.Info("番茄钟：休息结束");
+            LogService.Info(finished == PomodoroPhase.LongBreak ? "番茄钟：长休息结束" : "番茄钟：休息结束");
             DeliverNotice(
                 "桌面宠物 · 番茄钟",
                 pomodoro?.BreakDoneMessage ?? "休息结束，继续加油！",
@@ -368,6 +641,29 @@ public partial class App : Application
                 SoundSlot.Pomodoro,
                 ShowPomodoroWindow);
         }
+    }
+
+    private void ShowStatsWindow()
+    {
+        if (_statsWindow == null)
+        {
+            return;
+        }
+
+        if (!_statsWindow.IsVisible)
+        {
+            _statsWindow.Show();
+        }
+
+        if (_statsWindow.WindowState == WindowState.Minimized)
+        {
+            _statsWindow.WindowState = WindowState.Normal;
+        }
+
+        _statsWindow.Activate();
+        _statsWindow.Topmost = true;
+        _statsWindow.Topmost = false;
+        _statsWindow.Focus();
     }
 
     private void OnFullscreenChanged(bool fullscreen)
@@ -593,12 +889,23 @@ public partial class App : Application
             _pomodoroWindow.AllowClose = true;
         }
 
+        if (_statsWindow != null)
+        {
+            _statsWindow.AllowClose = true;
+        }
+
         _petWindow?.SaveWindowPosition();
         _hotkeys?.Dispose();
         _hotkeys = null;
         _wander?.Stop();
         _reminder?.Dispose();
         _reminder = null;
+        if (_pomodoro != null)
+        {
+            _pomodoro.StateChanged -= OnPomodoroStateChanged;
+            _pomodoro.PhaseCompleted -= OnPomodoroPhaseCompleted;
+        }
+
         _pomodoro?.Dispose();
         _pomodoro = null;
         _fullscreenWatcher?.Dispose();
@@ -607,11 +914,38 @@ public partial class App : Application
         if (_settings != null)
         {
             _settings.Changed -= ApplyGpuAcceleration;
+            _settings.Changed -= ApplyThemeFromSettings;
         }
+
+        try
+        {
+            Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
+        }
+        catch
+        {
+            // 忽略反订阅失败
+        }
+
+        _startupUpdateTimer?.Stop();
+        _startupUpdateTimer = null;
 
         _tray?.Dispose();
         _tray = null;
         _settings?.Flush();
+
+        // 退出前更新当天自动备份（包含最后一次设置改动）
+        if (_settings?.Current.AutoBackupEnabled == true)
+        {
+            try
+            {
+                _autoBackup?.Create();
+            }
+            catch (Exception ex)
+            {
+                LogService.Warn("退出时自动备份失败", ex);
+            }
+        }
+
         Shutdown();
     }
 

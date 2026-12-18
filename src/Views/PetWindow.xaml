@@ -46,15 +46,15 @@
                IsHitTestVisible="False"
                PopupAnimation="Fade"
                IsOpen="{Binding BubbleVisible, Mode=OneWay}">
-            <Border Background="#F52B2B33"
-                    BorderBrush="#40FFFFFF"
+            <Border Background="{DynamicResource PopupSurfaceBrush}"
+                    BorderBrush="{DynamicResource PopupBorderBrush}"
                     BorderThickness="1"
                     CornerRadius="12"
                     Padding="12,7"
                     Margin="0,0,0,10"
                     MaxWidth="240">
                 <TextBlock Text="{Binding BubbleText}"
-                           Foreground="#F2F2F5"
+                           Foreground="{DynamicResource PopupTextBrush}"
                            FontSize="13"
                            TextWrapping="Wrap"
                            TextAlignment="Center" />
@@ -67,8 +67,8 @@
                AllowsTransparency="True"
                PopupAnimation="Fade"
                Closed="OnPetMenuClosed">
-            <Border Background="#F52B2B33"
-                    BorderBrush="#40FFFFFF"
+            <Border Background="{DynamicResource PopupSurfaceBrush}"
+                    BorderBrush="{DynamicResource PopupBorderBrush}"
                     BorderThickness="1"
                     CornerRadius="12"
                     Padding="12"
@@ -81,8 +81,8 @@
                 <Border.Resources>
                     <BooleanToVisibilityConverter x:Key="BoolToVis" />
                     <Style x:Key="PetTileStyle" TargetType="Button">
-                        <Setter Property="Background" Value="#14FFFFFF" />
-                        <Setter Property="BorderBrush" Value="#22FFFFFF" />
+                        <Setter Property="Background" Value="{DynamicResource SubtleFillBrush}" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource CardBorderStrongBrush}" />
                         <Setter Property="BorderThickness" Value="1" />
                         <Setter Property="Width" Value="56" />
                         <Setter Property="Padding" Value="3,5,3,4" />
@@ -102,14 +102,14 @@
                                     </Border>
                                     <ControlTemplate.Triggers>
                                         <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter TargetName="Bd" Property="Background" Value="#22FFFFFF" />
+                                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillHoverBrush}" />
                                         </Trigger>
                                         <Trigger Property="IsPressed" Value="True">
                                             <Setter TargetName="Bd" Property="Opacity" Value="0.8" />
                                         </Trigger>
                                         <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                            <Setter TargetName="Bd" Property="Background" Value="#3360A5FA" />
-                                            <Setter TargetName="Bd" Property="BorderBrush" Value="#FF60A5FA" />
+                                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
                                         </DataTrigger>
                                     </ControlTemplate.Triggers>
                                 </ControlTemplate>
@@ -118,7 +118,7 @@
                     </Style>
                     <Style x:Key="MenuRowStyle" TargetType="Button">
                         <Setter Property="Background" Value="Transparent" />
-                        <Setter Property="Foreground" Value="#F2F2F5" />
+                        <Setter Property="Foreground" Value="{DynamicResource PopupTextBrush}" />
                         <Setter Property="Padding" Value="8,8" />
                         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                         <Setter Property="Cursor" Value="Hand" />
@@ -134,7 +134,7 @@
                                     </Border>
                                     <ControlTemplate.Triggers>
                                         <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter TargetName="Bd" Property="Background" Value="#22FFFFFF" />
+                                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillHoverBrush}" />
                                         </Trigger>
                                         <Trigger Property="IsPressed" Value="True">
                                             <Setter TargetName="Bd" Property="Opacity" Value="0.75" />
@@ -145,7 +145,7 @@
                         </Setter>
                     </Style>
                     <Style x:Key="MenuDangerRowStyle" TargetType="Button" BasedOn="{StaticResource MenuRowStyle}">
-                        <Setter Property="Foreground" Value="#FFF87171" />
+                        <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
                         <Setter Property="Template">
                             <Setter.Value>
                                 <ControlTemplate TargetType="Button">
@@ -157,7 +157,7 @@
                                     </Border>
                                     <ControlTemplate.Triggers>
                                         <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter TargetName="Bd" Property="Background" Value="#33F87171" />
+                                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource DangerSoftBrush}" />
                                         </Trigger>
                                         <Trigger Property="IsPressed" Value="True">
                                             <Setter TargetName="Bd" Property="Opacity" Value="0.75" />
@@ -172,7 +172,7 @@
                     <TextBlock Text="切换形象"
                                FontSize="12"
                                Margin="4,0,4,6"
-                               Foreground="#9E9EA8" />
+                               Foreground="{DynamicResource PopupSecondaryTextBrush}" />
                     <ItemsControl ItemsSource="{Binding Pets}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
@@ -197,12 +197,12 @@
                                                    MaxWidth="48"
                                                    TextAlignment="Center"
                                                    TextTrimming="CharacterEllipsis"
-                                                   Foreground="#EDEDF2" />
+                                                   Foreground="{DynamicResource PopupTextBrush}" />
                                         <TextBlock Text="{Binding Badge}"
                                                    Margin="0,1,0,0"
                                                    FontSize="8"
                                                    TextAlignment="Center"
-                                                   Foreground="#FF60A5FA"
+                                                   Foreground="{DynamicResource AccentBrush}"
                                                    Visibility="{Binding HasBadge, Converter={StaticResource BoolToVis}}" />
                                     </StackPanel>
                                 </Button>
@@ -210,7 +210,7 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
 
-                    <Border Height="1" Background="#26FFFFFF" Margin="4,10,4,6" />
+                    <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="4,10,4,6" />
 
                     <Button Style="{StaticResource MenuRowStyle}"
                             Click="OnInteractMenuClick">
@@ -224,7 +224,7 @@
                                        HorizontalAlignment="Right"
                                        VerticalAlignment="Center"
                                        FontSize="11"
-                                       Foreground="#FF60A5FA" />
+                                       Foreground="{DynamicResource AccentBrush}" />
                         </Grid>
                     </Button>
                     <Button Style="{StaticResource MenuRowStyle}"
@@ -232,16 +232,16 @@
                         <TextBlock Text="隐藏桌宠" FontSize="13" />
                     </Button>
 
-                    <Border Height="1" Background="#26FFFFFF" Margin="4,6,4,2" />
+                    <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="4,6,4,2" />
                     <TextBlock Text="快捷开关"
                                FontSize="11"
                                Margin="8,4,4,2"
-                               Foreground="#9E9EA8" />
+                               Foreground="{DynamicResource PopupSecondaryTextBrush}" />
                     <Grid Margin="8,3,6,3">
                         <TextBlock Text="自由活动"
                                    VerticalAlignment="Center"
                                    FontSize="13"
-                                   Foreground="#F2F2F5" />
+                                   Foreground="{DynamicResource PopupTextBrush}" />
                         <ui:ToggleSwitch HorizontalAlignment="Right"
                                          VerticalAlignment="Center"
                                          IsChecked="{Binding WanderEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
@@ -250,13 +250,13 @@
                         <TextBlock Text="开机自启"
                                    VerticalAlignment="Center"
                                    FontSize="13"
-                                   Foreground="#F2F2F5" />
+                                   Foreground="{DynamicResource PopupTextBrush}" />
                         <ui:ToggleSwitch HorizontalAlignment="Right"
                                          VerticalAlignment="Center"
                                          IsChecked="{Binding AutoStart, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                     </Grid>
 
-                    <Border Height="1" Background="#26FFFFFF" Margin="4,6,4,6" />
+                    <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="4,6,4,6" />
 
                     <Button Style="{StaticResource MenuRowStyle}"
                             Command="{Binding OpenSettingsCommand}"
@@ -267,7 +267,7 @@
                                        HorizontalAlignment="Right"
                                        VerticalAlignment="Center"
                                        FontSize="11"
-                                       Foreground="#9E9EA8" />
+                                       Foreground="{DynamicResource PopupSecondaryTextBrush}" />
                         </Grid>
                     </Button>
                     <Button Style="{StaticResource MenuDangerRowStyle}"

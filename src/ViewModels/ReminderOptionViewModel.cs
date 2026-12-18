@@ -39,13 +39,79 @@ public partial class ReminderOptionViewModel : ObservableObject
     [ObservableProperty]
     private bool _isExpanded;
 
+    [ObservableProperty]
+    private bool _activeHoursEnabled;
+
+    [ObservableProperty]
+    private string _activeStart = "09:00";
+
+    [ObservableProperty]
+    private string _activeEnd = "18:00";
+
     public bool IsInterval => Type == ReminderType.Interval;
 
     public bool IsDaily => Type == ReminderType.Daily;
 
-    public string Summary => Type == ReminderType.Daily
-        ? $"每日 {TimeText}"
-        : $"每 {IntervalMinutes:F0} 分钟";
+    public bool Mon
+    {
+        get => HasDay(WeekdayMask.Mon);
+        set => SetDay(WeekdayMask.Mon, value);
+    }
+
+    public bool Tue
+    {
+        get => HasDay(WeekdayMask.Tue);
+        set => SetDay(WeekdayMask.Tue, value);
+    }
+
+    public bool Wed
+    {
+        get => HasDay(WeekdayMask.Wed);
+        set => SetDay(WeekdayMask.Wed, value);
+    }
+
+    public bool Thu
+    {
+        get => HasDay(WeekdayMask.Thu);
+        set => SetDay(WeekdayMask.Thu, value);
+    }
+
+    public bool Fri
+    {
+        get => HasDay(WeekdayMask.Fri);
+        set => SetDay(WeekdayMask.Fri, value);
+    }
+
+    public bool Sat
+    {
+        get => HasDay(WeekdayMask.Sat);
+        set => SetDay(WeekdayMask.Sat, value);
+    }
+
+    public bool Sun
+    {
+        get => HasDay(WeekdayMask.Sun);
+        set => SetDay(WeekdayMask.Sun, value);
+    }
+
+    public string Summary
+    {
+        get
+        {
+            if (Type == ReminderType.Daily)
+            {
+                return $"{DescribeWeekdays(Definition.Weekdays)} {TimeText}";
+            }
+
+            var text = $"每 {IntervalMinutes:F0} 分钟";
+            if (ActiveHoursEnabled)
+            {
+                text += $"（仅 {ActiveStart}–{ActiveEnd}）";
+            }
+
+            return text;
+        }
+    }
 
     public string ExpandButtonText => IsExpanded ? "收起" : "编辑";
 
@@ -60,6 +126,98 @@ public partial class ReminderOptionViewModel : ObservableObject
         IsExpanded = !IsExpanded;
     }
 
+    [RelayCommand]
+    private void SetWeekdaysEveryday()
+    {
+        ApplyWeekdays(WeekdayMask.All, "已设为每天");
+    }
+
+    [RelayCommand]
+    private void SetWeekdaysWorkdays()
+    {
+        ApplyWeekdays(WeekdayMask.Workdays, "已设为工作日（周一至周五）");
+    }
+
+    [RelayCommand]
+    private void SetWeekdaysWeekend()
+    {
+        ApplyWeekdays(WeekdayMask.Weekend, "已设为周末");
+    }
+
+    private void ApplyWeekdays(WeekdayMask mask, string message)
+    {
+        if (Definition.Weekdays == mask)
+        {
+            return;
+        }
+
+        Definition.Weekdays = mask;
+        _settings.ApplyChange();
+        RaiseWeekdayProperties();
+    }
+
+    private bool HasDay(WeekdayMask flag) => (Definition.Weekdays & flag) != 0;
+
+    private void SetDay(WeekdayMask flag, bool value)
+    {
+        var current = Definition.Weekdays;
+        var next = value ? current | flag : current & ~flag;
+        if (next == current)
+        {
+            return;
+        }
+
+        if (next == WeekdayMask.None)
+        {
+            // 至少保留一天
+            next = flag;
+        }
+
+        Definition.Weekdays = next;
+        _settings.ApplyChange();
+        RaiseWeekdayProperties();
+    }
+
+    private void RaiseWeekdayProperties()
+    {
+        OnPropertyChanged(nameof(Mon));
+        OnPropertyChanged(nameof(Tue));
+        OnPropertyChanged(nameof(Wed));
+        OnPropertyChanged(nameof(Thu));
+        OnPropertyChanged(nameof(Fri));
+        OnPropertyChanged(nameof(Sat));
+        OnPropertyChanged(nameof(Sun));
+        OnPropertyChanged(nameof(Summary));
+    }
+
+    public static string DescribeWeekdays(WeekdayMask mask)
+    {
+        if (mask == WeekdayMask.All)
+        {
+            return "每日";
+        }
+
+        if (mask == WeekdayMask.Workdays)
+        {
+            return "工作日";
+        }
+
+        if (mask == WeekdayMask.Weekend)
+        {
+            return "周末";
+        }
+
+        var parts = new List<string>();
+        if ((mask & WeekdayMask.Mon) != 0) parts.Add("周一");
+        if ((mask & WeekdayMask.Tue) != 0) parts.Add("周二");
+        if ((mask & WeekdayMask.Wed) != 0) parts.Add("周三");
+        if ((mask & WeekdayMask.Thu) != 0) parts.Add("周四");
+        if ((mask & WeekdayMask.Fri) != 0) parts.Add("周五");
+        if ((mask & WeekdayMask.Sat) != 0) parts.Add("周六");
+        if ((mask & WeekdayMask.Sun) != 0) parts.Add("周日");
+        return parts.Count == 0 ? "每日" : string.Join("、", parts);
+    }
+
     public ReminderOptionViewModel(SettingsService settings, ReminderDefinition definition)
     {
         _settings = settings;
@@ -72,6 +230,9 @@ public partial class ReminderOptionViewModel : ObservableObject
         _message = definition.Message;
         _style = definition.Style;
         _sound = definition.Sound;
+        _activeHoursEnabled = definition.ActiveHoursEnabled;
+        _activeStart = definition.ActiveStart;
+        _activeEnd = definition.ActiveEnd;
     }
 
     partial void OnNameChanged(string value)
@@ -196,5 +357,57 @@ public partial class ReminderOptionViewModel : ObservableObject
 
         Definition.Sound = value;
         _settings.ApplyChange();
+    }
+
+    partial void OnActiveHoursEnabledChanged(bool value)
+    {
+        if (Definition.ActiveHoursEnabled == value)
+        {
+            return;
+        }
+
+        Definition.ActiveHoursEnabled = value;
+        _settings.ApplyChange();
+        OnPropertyChanged(nameof(Summary));
+    }
+
+    partial void OnActiveStartChanged(string value)
+    {
+        value ??= "";
+        if (value.Length > 5)
+        {
+            value = value[..5];
+            _activeStart = value;
+            OnPropertyChanged(nameof(ActiveStart));
+        }
+
+        if (Definition.ActiveStart == value)
+        {
+            return;
+        }
+
+        Definition.ActiveStart = value.Length == 5 ? value : Definition.ActiveStart;
+        _settings.ApplyChange();
+        OnPropertyChanged(nameof(Summary));
+    }
+
+    partial void OnActiveEndChanged(string value)
+    {
+        value ??= "";
+        if (value.Length > 5)
+        {
+            value = value[..5];
+            _activeEnd = value;
+            OnPropertyChanged(nameof(ActiveEnd));
+        }
+
+        if (Definition.ActiveEnd == value)
+        {
+            return;
+        }
+
+        Definition.ActiveEnd = value.Length == 5 ? value : Definition.ActiveEnd;
+        _settings.ApplyChange();
+        OnPropertyChanged(nameof(Summary));
     }
 }

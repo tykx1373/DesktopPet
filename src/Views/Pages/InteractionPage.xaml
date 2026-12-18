@@ -83,7 +83,7 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel>
                             <TextBlock Text="分场景提示音" Style="{StaticResource CardTitleStyle}" />
-                            <TextBlock Text="为点击互动、定时提醒、番茄钟完成分别设置提示音；动作自带 WAV 音效仍优先播放" Style="{StaticResource HintTextStyle}" />
+                            <TextBlock Text="为点击互动、定时提醒、番茄钟完成分别设置提示音；动作自带 WAV 音效仍优先播放（同样受总音量控制）" Style="{StaticResource HintTextStyle}" />
                         </StackPanel>
                         <StackPanel Grid.Column="1"
                                     Orientation="Horizontal"
@@ -99,6 +99,23 @@
                                              IsChecked="{Binding SoundEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                         </StackPanel>
                     </Grid>
+
+                    <Grid Margin="0,14,0,0" IsEnabled="{Binding SoundEnabled}">
+                        <TextBlock Text="总音量" FontSize="12" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                        <TextBlock Text="{Binding MasterVolume, StringFormat={}{0:F0}%}"
+                                   HorizontalAlignment="Right"
+                                   Style="{StaticResource ValueTextStyle}" />
+                    </Grid>
+                    <Slider Margin="0,4,0,0"
+                            IsEnabled="{Binding SoundEnabled}"
+                            Minimum="0"
+                            Maximum="100"
+                            SmallChange="5"
+                            LargeChange="10"
+                            IsMoveToPointEnabled="True"
+                            Value="{Binding MasterVolume, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBlock Text="作用于导入的自定义提示音与动作自带音效，与各槽位音量相乘；Windows 内置系统提示音不受此项控制"
+                               Style="{StaticResource HintTextStyle}" />
 
                     <ItemsControl ItemsSource="{Binding SoundSlots}" Margin="0,4,0,0">
                         <ItemsControl.ItemTemplate>

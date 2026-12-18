@@ -3,14 +3,17 @@
                  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                  xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
                  Title="番茄钟"
-                 Width="400" Height="620"
-                 MinWidth="400" MinHeight="620" MaxWidth="400" MaxHeight="620"
+                 Width="420" Height="700"
+                 MinWidth="400" MinHeight="520" MaxWidth="480" MaxHeight="960"
                  WindowStartupLocation="CenterScreen"
                  ExtendsContentIntoTitleBar="True"
                  WindowBackdropType="Mica"
                  WindowCornerPreference="Round"
                  ShowInTaskbar="False"
-                 ResizeMode="NoResize">
+                 ResizeMode="CanResizeWithGrip">
+    <ui:FluentWindow.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+    </ui:FluentWindow.Resources>
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -35,6 +38,13 @@
                            FontWeight="SemiBold"
                            HorizontalAlignment="Center"
                            Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                <TextBlock Text="{Binding CycleText}"
+                           Margin="0,2,0,0"
+                           FontSize="11"
+                           HorizontalAlignment="Center"
+                           TextAlignment="Center"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                           TextWrapping="Wrap" />
 
                 <StackPanel Orientation="Horizontal"
                             HorizontalAlignment="Center"
@@ -58,7 +68,7 @@
                             Padding="14,0" />
                 </StackPanel>
 
-                <Border Height="1" Background="#26FFFFFF" Margin="0,18,0,14" />
+                <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,18,0,14" />
 
                 <Grid>
                     <TextBlock Text="专注时长"
@@ -98,6 +108,94 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <StackPanel>
+                        <TextBlock Text="长休息"
+                                   FontSize="13"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                        <TextBlock Text="每完成若干轮专注后进入一次更长的休息，长休息结束后重新计数"
+                                   Margin="0,3,0,0"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ui:ToggleSwitch Grid.Column="1"
+                                     VerticalAlignment="Center"
+                                     IsChecked="{Binding LongBreakEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                </Grid>
+                <StackPanel Visibility="{Binding LongBreakEnabled, Converter={StaticResource BoolToVis}}">
+                    <Grid Margin="0,8,0,0">
+                        <TextBlock Text="每隔几轮专注"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Text="{Binding LongBreakEveryRounds, StringFormat={}{0:F0} 轮}"
+                                   HorizontalAlignment="Right"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    </Grid>
+                    <Slider Margin="0,4,0,0"
+                            Minimum="2"
+                            Maximum="8"
+                            SmallChange="1"
+                            LargeChange="1"
+                            IsMoveToPointEnabled="True"
+                            Value="{Binding LongBreakEveryRounds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    <Grid Margin="0,6,0,0">
+                        <TextBlock Text="长休息时长"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Text="{Binding LongBreakMinutes, StringFormat={}{0:F0} 分钟}"
+                                   HorizontalAlignment="Right"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    </Grid>
+                    <Slider Margin="0,4,0,0"
+                            Minimum="5"
+                            Maximum="45"
+                            SmallChange="1"
+                            LargeChange="5"
+                            IsMoveToPointEnabled="True"
+                            Value="{Binding LongBreakMinutes, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                </StackPanel>
+
+                <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,14,0,10" />
+
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="专注结束自动进入休息"
+                               VerticalAlignment="Center"
+                               FontSize="13"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                    <ui:ToggleSwitch Grid.Column="1"
+                                     VerticalAlignment="Center"
+                                     ToolTip="关闭后专注结束会回到待机并弹出完成提示"
+                                     IsChecked="{Binding AutoStartBreak, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                </Grid>
+                <Grid Margin="0,8,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="休息结束自动开始下一轮专注"
+                               VerticalAlignment="Center"
+                               FontSize="13"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                    <ui:ToggleSwitch Grid.Column="1"
+                                     VerticalAlignment="Center"
+                                     ToolTip="默认关闭：休息结束后回到未开始状态，等待手动开始"
+                                     IsChecked="{Binding AutoStartNextFocus, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                </Grid>
+
+                <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,14,0,10" />
+
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
                         <TextBlock Text="专注时让桌宠保持安静"
                                    FontSize="13"
                                    FontWeight="SemiBold"
@@ -112,9 +210,77 @@
                                      VerticalAlignment="Center"
                                      IsChecked="{Binding QuietWhileFocus, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                 </Grid>
+                <Grid Margin="0,10,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="专注期间的定时提醒"
+                                   FontSize="13"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                        <TextBlock Text="静默：只记日志不打扰；延迟到休息：进入休息时合并提示一次"
+                                   Margin="0,2,0,0"
+                                   FontSize="11"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ComboBox Grid.Column="1"
+                              Width="150"
+                              VerticalAlignment="Center"
+                              Margin="10,0,0,0"
+                              Style="{StaticResource FieldComboBoxStyle}"
+                              ItemsSource="{Binding FocusReminderOptions}"
+                              DisplayMemberPath="Label"
+                              SelectedValuePath="Value"
+                              SelectedValue="{Binding FocusReminderMode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                </Grid>
+
+                <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,14,0,10" />
+
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="每日专注目标"
+                                   FontSize="13"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                        <TextBlock Text="达到目标轮数时在完成提示中提醒一次（每天仅一次）"
+                                   Margin="0,3,0,0"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ui:ToggleSwitch Grid.Column="1"
+                                     VerticalAlignment="Center"
+                                     IsChecked="{Binding DailyGoalEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                </Grid>
+                <StackPanel Visibility="{Binding DailyGoalEnabled, Converter={StaticResource BoolToVis}}">
+                    <Grid Margin="0,8,0,0">
+                        <TextBlock Text="目标轮数"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Text="{Binding DailyGoalRounds, StringFormat={}{0:F0} 轮}"
+                                   HorizontalAlignment="Right"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    </Grid>
+                    <Slider Margin="0,4,0,0"
+                            Minimum="1"
+                            Maximum="12"
+                            SmallChange="1"
+                            LargeChange="1"
+                            IsMoveToPointEnabled="True"
+                            Value="{Binding DailyGoalRounds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                </StackPanel>
+
+                <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,14,0,10" />
 
                 <TextBlock Text="专注完成台词"
-                           Margin="0,14,0,4"
+                           Margin="0,0,0,4"
                            FontSize="12"
                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                 <TextBox Height="36"
@@ -145,7 +311,7 @@
                                    FontSize="13"
                                    FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                        <TextBlock Text="阶段结束时播放系统提示音（仍受全局互动音效开关控制）"
+                        <TextBlock Text="阶段结束时播放提示音（仍受全局互动音效开关与互动页音量控制）"
                                    Margin="0,3,0,0"
                                    FontSize="12"
                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
@@ -156,20 +322,40 @@
                                      IsChecked="{Binding SoundEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                 </Grid>
 
-                <TextBlock Text="专注结束会自动进入休息并弹出提醒，休息结束后回到待机；「跳过」直接切到下一阶段且不弹完成提醒。"
+                <TextBlock Text="专注结束会自动进入休息（或长休息）并弹出提醒，休息结束后回到待机（或按设置开始下一轮）；「跳过」直接切到下一阶段且不弹完成提醒、不计统计。"
                            Margin="0,12,0,0"
                            FontSize="12"
                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                            TextWrapping="Wrap" />
 
-                <Border Height="1" Background="#26FFFFFF" Margin="0,16,0,12" />
+                <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,16,0,12" />
 
-                <TextBlock Text="专注统计"
-                           FontSize="13"
-                           FontWeight="SemiBold"
-                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                <Grid>
+                    <TextBlock Text="专注统计"
+                               FontSize="13"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                    <Button HorizontalAlignment="Right"
+                            Content="查看详情…"
+                            Command="{Binding OpenStatsCommand}"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            ToolTip="打开统计窗口查看近 7 / 30 天趋势并导出 CSV" />
+                </Grid>
+                <TextBlock Text="{Binding GoalSummary}"
+                           Margin="0,6,0,0"
+                           FontSize="12"
+                           Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                           TextWrapping="Wrap" />
+                <ProgressBar Margin="0,6,0,0"
+                             Height="6"
+                             Minimum="0"
+                             Maximum="100"
+                             Value="{Binding GoalProgress, Mode=OneWay}"
+                             Foreground="{DynamicResource AccentBrush}"
+                             Background="{DynamicResource SubtleFillBrush}"
+                             BorderThickness="0" />
                 <TextBlock Text="{Binding TodayFocusSummary}"
-                           Margin="0,4,0,0"
+                           Margin="0,10,0,0"
                            FontSize="12"
                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                            TextWrapping="Wrap" />
@@ -192,7 +378,7 @@
                                             Width="16"
                                             VerticalAlignment="Bottom"
                                             HorizontalAlignment="Center"
-                                            Background="#FF60A5FA"
+                                            Background="{DynamicResource AccentBrush}"
                                             CornerRadius="4,4,0,0" />
                                 </Border>
                                 <TextBlock Text="{Binding ValueText}"

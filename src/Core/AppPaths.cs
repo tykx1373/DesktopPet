@@ -23,6 +23,9 @@ public sealed class AppPaths
 
     public string CustomSoundsDirectory { get; }
 
+    /// <summary>每日自动备份目录（仅设置与统计，不含素材）。</summary>
+    public string BackupsDirectory { get; }
+
     public string CacheDirectory { get; }
 
     public string BuiltinDirectory { get; }
@@ -40,6 +43,7 @@ public sealed class AppPaths
         CustomReactionsDirectory = Path.Combine(CustomDirectory, "reactions");
         CustomParticlesDirectory = Path.Combine(CustomDirectory, "particles");
         CustomSoundsDirectory = Path.Combine(CustomDirectory, "sounds");
+        BackupsDirectory = Path.Combine(DataDirectory, "backups");
         CacheDirectory = Path.Combine(DataDirectory, "cache");
         BuiltinDirectory = Path.Combine(DataDirectory, "builtin");
     }

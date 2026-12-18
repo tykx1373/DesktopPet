@@ -1,26 +1,26 @@
 using System.IO;
-using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Media;
 using DesktopPet.Models;
 
 namespace DesktopPet.Services;
 
+/// <summary>
+/// 播放提示音与动作音效：自定义音频与动作自带 WAV 统一走 MediaPlayer 以支持总音量；
+/// 未导入自定义音频时回退系统提示音（音量由 Windows 控制）。
+/// </summary>
 public sealed class SoundService : IDisposable
 {
-    private const uint SndAsync = 0x0001;
-    private const uint SndNoDefault = 0x0002;
-    private const uint SndFilename = 0x00020000;
-
-    [DllImport("winmm.dll", CharSet = CharSet.Unicode)]
-    private static extern bool PlaySound(string? pszSound, IntPtr hmod, uint fdwSound);
-
     private readonly SettingsService _settings;
     private readonly Dictionary<string, string?> _cache = new();
     private readonly string _cacheDir;
-    private MediaPlayer? _player;
+    private MediaPlayer? _slotPlayer;
+    private MediaPlayer? _actionPlayer;
 
     public SoundAssetService Assets { get; }
+
+    /// <summary>最近一次播放记录（槽位 / 文件 / 实际音量），用于日志与诊断。</summary>
+    public string LastPlay { get; private set; } = "";
 
     public SoundService(SettingsService settings)
     {
@@ -29,7 +29,16 @@ public sealed class SoundService : IDisposable
         Assets = new SoundAssetService(settings);
     }
 
-    /// <summary>播放素材包动作自带的 WAV 音效（使用系统 PlaySound，不占用自定义音效的媒体播放器）。</summary>
+    public double MasterVolume
+    {
+        get
+        {
+            var sounds = _settings.Current.Sounds ??= new SoundSettings();
+            return Math.Clamp(sounds.MasterVolume, 0, 100);
+        }
+    }
+
+    /// <summary>播放素材包动作自带的音效（WAV / 其它 MediaPlayer 支持的格式），受总音量控制。</summary>
     public void Play(string? uriOrPath)
     {
         if (string.IsNullOrWhiteSpace(uriOrPath))
@@ -40,10 +49,13 @@ public sealed class SoundService : IDisposable
         var path = Resolve(uriOrPath);
         if (path == null)
         {
+            LogService.Warn($"动作音效文件不存在或无法读取：{uriOrPath}");
             return;
         }
 
-        PlaySound(path, IntPtr.Zero, SndFilename | SndAsync | SndNoDefault);
+        var volume = MasterVolume / 100.0;
+        PlayWith(_actionPlayer ??= new MediaPlayer(), path, volume, stopOther: _slotPlayer);
+        LastPlay = $"action:{Path.GetFileName(path)}@{volume * 100:F0}%";
     }
 
     public SoundSlotSettings GetSlotSettings(SoundSlot slot)
@@ -74,7 +86,9 @@ public sealed class SoundService : IDisposable
         var custom = Assets.FindCustomFile(slot);
         if (custom != null)
         {
-            PlayMedia(custom, slotSettings.Volume / 100.0);
+            var volume = Math.Clamp((MasterVolume / 100.0) * (slotSettings.Volume / 100.0), 0.0, 1.0);
+            PlayWith(_slotPlayer ??= new MediaPlayer(), custom, volume, stopOther: _actionPlayer);
+            LastPlay = $"slot:{slot}:{Path.GetFileName(custom)}@{volume * 100:F0}%";
             return;
         }
 
@@ -88,6 +102,8 @@ public sealed class SoundService : IDisposable
             {
                 System.Media.SystemSounds.Asterisk.Play();
             }
+
+            LastPlay = $"system:{slot}";
         }
         catch
         {
@@ -101,30 +117,30 @@ public sealed class SoundService : IDisposable
         PlaySlot(slot, ignoreEnabled: true, ignoreGlobal: true);
     }
 
-    private void PlayMedia(string path, double volume)
+    private static void PlayWith(MediaPlayer player, string path, double volume, MediaPlayer? stopOther)
     {
         try
         {
-            PlaySound(null, IntPtr.Zero, 0);
-            _player ??= new MediaPlayer();
-            _player.Stop();
-            _player.Open(new Uri(path, UriKind.Absolute));
-            _player.Volume = Math.Clamp(volume, 0.0, 1.0);
-            _player.Play();
+            stopOther?.Stop();
+            player.Stop();
+            player.Open(new Uri(path, UriKind.Absolute));
+            player.Volume = Math.Clamp(volume, 0.0, 1.0);
+            player.Play();
         }
         catch
         {
-            // 自定义音频播放失败时不影响其余功能
+            // 音频播放失败不影响其余功能
         }
     }
 
     public void Stop()
     {
-        PlaySound(null, IntPtr.Zero, 0);
         try
         {
-            _player?.Stop();
-            _player?.Close();
+            _slotPlayer?.Stop();
+            _slotPlayer?.Close();
+            _actionPlayer?.Stop();
+            _actionPlayer?.Close();
         }
         catch
         {

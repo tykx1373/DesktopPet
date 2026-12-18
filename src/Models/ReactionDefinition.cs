@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace DesktopPet.Models;
 
 public enum ReactionEffect
@@ -10,6 +12,15 @@ public enum ReactionEffect
     Squash,
     Stretch,
     Jiggle,
+}
+
+/// <summary>点击动作在随机池中的出现权重：较少 / 普通 / 常驻。</summary>
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum ReactionWeight
+{
+    Low,
+    Normal,
+    High,
 }
 
 public sealed record ReactionDefinition(

@@ -4,19 +4,53 @@ using System.Windows.Forms;
 
 namespace DesktopPet.Services;
 
+/// <summary>托盘右键菜单配色（深色 / 浅色两套）。</summary>
+public sealed record MenuPalette(
+    Color Background,
+    Color Text,
+    Color Hover,
+    Color Pressed,
+    Color Border,
+    Color Separator,
+    Color DisabledText,
+    Color DangerText,
+    Color Accent,
+    Color Arrow)
+{
+    public static MenuPalette Create(bool light, Color accent)
+    {
+        if (light)
+        {
+            return new MenuPalette(
+                Background: Color.FromArgb(255, 250, 250, 252),
+                Text: Color.FromArgb(255, 31, 31, 36),
+                Hover: Color.FromArgb(255, 232, 232, 240),
+                Pressed: Color.FromArgb(255, 220, 220, 231),
+                Border: Color.FromArgb(255, 208, 208, 218),
+                Separator: Color.FromArgb(255, 224, 224, 232),
+                DisabledText: Color.FromArgb(255, 134, 134, 146),
+                DangerText: Color.FromArgb(255, 214, 59, 59),
+                Accent: accent,
+                Arrow: Color.FromArgb(255, 90, 90, 104));
+        }
+
+        return new MenuPalette(
+            Background: Color.FromArgb(255, 43, 43, 51),
+            Text: Color.FromArgb(255, 242, 242, 245),
+            Hover: Color.FromArgb(255, 60, 60, 72),
+            Pressed: Color.FromArgb(255, 73, 74, 90),
+            Border: Color.FromArgb(255, 68, 68, 82),
+            Separator: Color.FromArgb(255, 66, 66, 78),
+            DisabledText: Color.FromArgb(255, 138, 138, 148),
+            DangerText: Color.FromArgb(255, 255, 138, 138),
+            Accent: accent,
+            Arrow: Color.FromArgb(255, 196, 196, 208));
+    }
+}
+
 internal sealed class DarkMenuRenderer : ToolStripProfessionalRenderer
 {
-    public static readonly Color Background = Color.FromArgb(255, 43, 43, 51);
-    public static readonly Color Text = Color.FromArgb(255, 242, 242, 245);
-
-    private static readonly Color Hover = Color.FromArgb(255, 60, 60, 72);
-    private static readonly Color Pressed = Color.FromArgb(255, 73, 74, 90);
-    private static readonly Color Border = Color.FromArgb(255, 68, 68, 82);
-    private static readonly Color Separator = Color.FromArgb(255, 66, 66, 78);
-    private static readonly Color DisabledText = Color.FromArgb(255, 138, 138, 148);
-    private static readonly Color DangerText = Color.FromArgb(255, 255, 138, 138);
-    private static readonly Color Accent = Color.FromArgb(255, 96, 165, 250);
-    private static readonly Color Arrow = Color.FromArgb(255, 196, 196, 208);
+    public MenuPalette Palette { get; set; } = MenuPalette.Create(false, Color.FromArgb(255, 96, 165, 250));
 
     public static GraphicsPath RoundedRect(Rectangle bounds, int radius)
     {
@@ -38,7 +72,7 @@ internal sealed class DarkMenuRenderer : ToolStripProfessionalRenderer
 
     protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
     {
-        using var brush = new SolidBrush(Background);
+        using var brush = new SolidBrush(Palette.Background);
         e.Graphics.FillRectangle(brush, e.AffectedBounds);
     }
 
@@ -49,14 +83,14 @@ internal sealed class DarkMenuRenderer : ToolStripProfessionalRenderer
         g.SmoothingMode = SmoothingMode.AntiAlias;
         var bounds = new Rectangle(0, 0, e.ToolStrip.Width - 1, e.ToolStrip.Height - 1);
         using var path = RoundedRect(bounds, 10);
-        using var pen = new Pen(Border, 1f);
+        using var pen = new Pen(Palette.Border, 1f);
         g.DrawPath(pen, path);
         g.SmoothingMode = oldMode;
     }
 
     protected override void OnRenderImageMargin(ToolStripRenderEventArgs e)
     {
-        using var brush = new SolidBrush(Background);
+        using var brush = new SolidBrush(Palette.Background);
         e.Graphics.FillRectangle(brush, e.AffectedBounds);
     }
 
@@ -72,7 +106,7 @@ internal sealed class DarkMenuRenderer : ToolStripProfessionalRenderer
         g.SmoothingMode = SmoothingMode.AntiAlias;
         var rect = new Rectangle(3, 1, Math.Max(0, e.Item.Width - 6), Math.Max(0, e.Item.Height - 2));
         using var path = RoundedRect(rect, 6);
-        using var brush = new SolidBrush(e.Item.Pressed ? Pressed : Hover);
+        using var brush = new SolidBrush(e.Item.Pressed ? Palette.Pressed : Palette.Hover);
         g.FillPath(brush, path);
         g.SmoothingMode = oldMode;
     }
@@ -81,15 +115,15 @@ internal sealed class DarkMenuRenderer : ToolStripProfessionalRenderer
     {
         if (!e.Item.Enabled)
         {
-            e.TextColor = DisabledText;
+            e.TextColor = Palette.DisabledText;
         }
         else if (Equals(e.Item.Tag, "danger"))
         {
-            e.TextColor = DangerText;
+            e.TextColor = Palette.DangerText;
         }
         else
         {
-            e.TextColor = Text;
+            e.TextColor = Palette.Text;
         }
 
         base.OnRenderItemText(e);
@@ -100,13 +134,13 @@ internal sealed class DarkMenuRenderer : ToolStripProfessionalRenderer
         if (e.Vertical)
         {
             var x = e.Item.Bounds.Left + e.Item.Width / 2;
-            using var vpen = new Pen(Separator, 1f);
+            using var vpen = new Pen(Palette.Separator, 1f);
             e.Graphics.DrawLine(vpen, x, e.Item.Bounds.Top + 6, x, e.Item.Bounds.Bottom - 6);
             return;
         }
 
         var y = e.Item.Bounds.Top + e.Item.Height / 2;
-        using var pen = new Pen(Separator, 1f);
+        using var pen = new Pen(Palette.Separator, 1f);
         e.Graphics.DrawLine(pen, e.Item.Bounds.Left + 12, y, e.Item.Bounds.Right - 12, y);
     }
 
@@ -125,7 +159,7 @@ internal sealed class DarkMenuRenderer : ToolStripProfessionalRenderer
         var cx = area.Left + area.Width / 2f;
         var cy = area.Top + area.Height / 2f;
 
-        using var pen = new Pen(Accent, 2.1f)
+        using var pen = new Pen(Palette.Accent, 2.1f)
         {
             StartCap = LineCap.Round,
             EndCap = LineCap.Round,
@@ -161,7 +195,7 @@ internal sealed class DarkMenuRenderer : ToolStripProfessionalRenderer
         var cx = r.Left + r.Width / 2f;
         var cy = r.Top + r.Height / 2f;
 
-        using var pen = new Pen(Arrow, 1.8f)
+        using var pen = new Pen(Palette.Arrow, 1.8f)
         {
             StartCap = LineCap.Round,
             EndCap = LineCap.Round,

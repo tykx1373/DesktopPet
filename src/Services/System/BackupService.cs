@@ -23,12 +23,26 @@ public sealed class BackupService
 
     private readonly AppPaths _paths;
 
+    public AppPaths Paths => _paths;
+
     public BackupService(SettingsService settings)
     {
         _paths = settings.Paths;
     }
 
+    /// <summary>完整备份：设置、统计、素材包、自定义素材（含粒子图片与提示音）。</summary>
     public void Export(string zipPath)
+    {
+        WriteArchive(zipPath, includeAssets: true, kind: "full");
+    }
+
+    /// <summary>轻量备份：只包含设置与统计（json），适合自动备份与快速迁移。</summary>
+    public void ExportSettingsOnly(string zipPath)
+    {
+        WriteArchive(zipPath, includeAssets: false, kind: "settings");
+    }
+
+    private void WriteArchive(string zipPath, bool includeAssets, string kind)
     {
         var tempDir = Path.Combine(Path.GetTempPath(), "DesktopPetBackup_" + Guid.NewGuid().ToString("N")[..8]);
         Directory.CreateDirectory(tempDir);
@@ -44,18 +58,19 @@ public sealed class BackupService
                 File.Copy(_paths.StatsFile, Path.Combine(tempDir, "stats.json"), overwrite: true);
             }
 
-            if (Directory.Exists(_paths.PacksDirectory))
+            if (includeAssets && Directory.Exists(_paths.PacksDirectory))
             {
                 CopyDirectory(_paths.PacksDirectory, Path.Combine(tempDir, "packs"));
             }
 
-            if (Directory.Exists(_paths.CustomDirectory))
+            if (includeAssets && Directory.Exists(_paths.CustomDirectory))
             {
                 CopyDirectory(_paths.CustomDirectory, Path.Combine(tempDir, "custom"));
             }
 
             var info = new
             {
+                kind,
                 createdAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
                 appVersion = typeof(BackupService).Assembly.GetName().Version?.ToString(3) ?? "unknown",
             };

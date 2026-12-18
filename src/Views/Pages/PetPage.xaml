@@ -5,8 +5,8 @@
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
         <Style x:Key="PetTileButtonStyle" TargetType="Button">
-            <Setter Property="Background" Value="#14FFFFFF" />
-            <Setter Property="BorderBrush" Value="#22FFFFFF" />
+            <Setter Property="Background" Value="{DynamicResource SubtleFillBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderStrongBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
             <Setter Property="Padding" Value="8,8,8,6" />
@@ -25,14 +25,14 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#22FFFFFF" />
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource CardBorderStrongBrush}" />
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="Bd" Property="Opacity" Value="0.8" />
                             </Trigger>
                             <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#3360A5FA" />
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="#FF60A5FA" />
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
                                 <Setter TargetName="Bd" Property="BorderThickness" Value="1.5" />
                             </DataTrigger>
                         </ControlTemplate.Triggers>
@@ -85,7 +85,7 @@
                                                        TextAlignment="Center"
                                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                                         </StackPanel>
-                                        <Border Background="#FF60A5FA"
+                                        <Border Background="{DynamicResource AccentBrush}"
                                                 CornerRadius="4"
                                                 Padding="4,1"
                                                 HorizontalAlignment="Left"
@@ -95,12 +95,12 @@
                                             <TextBlock Text="{Binding Badge}"
                                                        FontSize="9"
                                                        FontWeight="SemiBold"
-                                                       Foreground="#FF10233F" />
+                                                       Foreground="{DynamicResource AccentForegroundBrush}" />
                                         </Border>
                                         <Border Width="18"
                                                 Height="18"
                                                 CornerRadius="9"
-                                                Background="#FF60A5FA"
+                                                Background="{DynamicResource AccentBrush}"
                                                 HorizontalAlignment="Right"
                                                 VerticalAlignment="Top"
                                                 Margin="0,-3,-4,0"
@@ -108,7 +108,7 @@
                                             <TextBlock Text="✓"
                                                        FontSize="11"
                                                        FontWeight="Bold"
-                                                       Foreground="#FF10233F"
+                                                       Foreground="{DynamicResource AccentForegroundBrush}"
                                                        HorizontalAlignment="Center"
                                                        VerticalAlignment="Center" />
                                         </Border>
@@ -205,8 +205,8 @@
                                          Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                         </StackPanel>
 
-                        <Border Background="#0DFFFFFF"
-                                BorderBrush="#1FFFFFFF"
+                        <Border Background="{DynamicResource PanelFillStrongBrush}"
+                                BorderBrush="{DynamicResource CardBorderBrush}"
                                 BorderThickness="1"
                                 CornerRadius="8"
                                 Padding="10"

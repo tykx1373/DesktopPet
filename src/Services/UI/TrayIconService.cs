@@ -25,6 +25,7 @@ public sealed class TrayIconService : IDisposable
     private readonly Icon _icon;
     private readonly SettingsViewModel _settingsViewModel;
     private readonly AutoStartService _autoStart;
+    private readonly DarkMenuRenderer _renderer;
     private Action? _balloonAction;
 
     public TrayIconService(
@@ -42,7 +43,7 @@ public sealed class TrayIconService : IDisposable
 
         _icon = LoadAppIcon();
         _menuFont = new Font("Microsoft YaHei UI", 9f);
-        var renderer = new DarkMenuRenderer();
+        _renderer = new DarkMenuRenderer();
         _menu = new Forms.ContextMenuStrip();
 
         _headerItem = CreateItem("桌面宠物");
@@ -125,15 +126,15 @@ public sealed class TrayIconService : IDisposable
             exitItem,
         });
 
-        ConfigureMenu(_menu, renderer);
+        ConfigureMenu(_menu);
         if (_petMenu.DropDown is { } petDropDown)
         {
-            ConfigureMenu(petDropDown, renderer);
+            ConfigureMenu(petDropDown);
         }
 
         if (_pomodoroItem.DropDown is { } pomodoroDropDown)
         {
-            ConfigureMenu(pomodoroDropDown, renderer);
+            ConfigureMenu(pomodoroDropDown);
         }
 
         _menu.Opening += (_, _) => SyncMenu();
@@ -178,15 +179,60 @@ public sealed class TrayIconService : IDisposable
         return new Forms.ToolStripMenuItem(text)
         {
             Padding = new Forms.Padding(6, 6, 10, 6),
-            ForeColor = DarkMenuRenderer.Text,
+            ForeColor = _renderer.Palette.Text,
         };
     }
 
-    private void ConfigureMenu(Forms.ToolStripDropDown menu, Forms.ToolStripRenderer renderer)
+    /// <summary>按当前主题（深色 / 浅色）与强调色刷新托盘菜单配色。</summary>
+    public void ApplyTheme(bool isLight, System.Windows.Media.Color accent)
     {
-        menu.Renderer = renderer;
-        menu.BackColor = DarkMenuRenderer.Background;
-        menu.ForeColor = DarkMenuRenderer.Text;
+        var drawingAccent = System.Drawing.Color.FromArgb(255, accent.R, accent.G, accent.B);
+        _renderer.Palette = MenuPalette.Create(isLight, drawingAccent);
+        ApplyMenuColors(_menu);
+        if (_petMenu.DropDown is { } petDropDown)
+        {
+            ApplyMenuColors(petDropDown);
+        }
+
+        if (_pomodoroItem.DropDown is { } pomodoroDropDown)
+        {
+            ApplyMenuColors(pomodoroDropDown);
+        }
+
+        _menu.Invalidate();
+    }
+
+    private void ApplyMenuColors(Forms.ToolStripDropDown menu)
+    {
+        var palette = _renderer.Palette;
+        menu.BackColor = palette.Background;
+        menu.ForeColor = palette.Text;
+        ApplyItemColors(menu.Items, palette);
+    }
+
+    private static void ApplyItemColors(Forms.ToolStripItemCollection items, MenuPalette palette)
+    {
+        foreach (Forms.ToolStripItem item in items)
+        {
+            item.ForeColor = palette.Text;
+            if (item is Forms.ToolStripMenuItem menuItem)
+            {
+                if (menuItem.DropDown is { } dropDown)
+                {
+                    dropDown.BackColor = palette.Background;
+                    dropDown.ForeColor = palette.Text;
+                }
+
+                ApplyItemColors(menuItem.DropDownItems, palette);
+            }
+        }
+    }
+
+    private void ConfigureMenu(Forms.ToolStripDropDown menu)
+    {
+        menu.Renderer = _renderer;
+        menu.BackColor = _renderer.Palette.Background;
+        menu.ForeColor = _renderer.Palette.Text;
         menu.Font = _menuFont;
         menu.Padding = new Forms.Padding(6);
         menu.DropShadowEnabled = true;

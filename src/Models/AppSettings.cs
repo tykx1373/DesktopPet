@@ -1,8 +1,18 @@
+using System.Text.Json.Serialization;
+
 namespace DesktopPet.Models;
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum AppThemeMode
+{
+    Dark,
+    Light,
+    System,
+}
 
 public sealed class AppSettings
 {
-    /// <summary>配置结构版本：0/1 为旧结构，2 起内置健康提醒默认开启，3 起新增统计、音效、快捷键、位置记忆与停靠区等设置。</summary>
+    /// <summary>配置结构版本：0/1 为旧结构，2 起内置健康提醒默认开启，3 起新增统计、音效、快捷键与停靠区，4 起新增排程增强、番茄钟扩展、自动备份、主题等。</summary>
     public int SchemaVersion { get; set; }
 
     public bool WanderEnabled { get; set; } = true;
@@ -17,9 +27,21 @@ public sealed class AppSettings
     /// <summary>界面动画 / 窗口切换允许使用 GPU 硬件加速；关闭时强制 WPF 软件渲染。</summary>
     public bool GpuAccelerationEnabled { get; set; } = true;
 
+    /// <summary>界面主题：深色 / 浅色 / 跟随系统。</summary>
+    public AppThemeMode Theme { get; set; } = AppThemeMode.Dark;
+
+    /// <summary>强调色（#RRGGBB），用于选中态、主按钮、滑块与柱状图。</summary>
+    public string AccentColor { get; set; } = "#60A5FA";
+
     public string SelectedPetId { get; set; } = "";
 
     public List<string> RemovedReactionIds { get; set; } = [];
+
+    /// <summary>被停用（不参与随机）的点击动作 ID，仍保留在素材页可随时重新启用。</summary>
+    public List<string> DisabledReactionIds { get; set; } = [];
+
+    /// <summary>点击动作出现权重（较少 / 普通 / 常驻），未列出的按普通处理。</summary>
+    public Dictionary<string, ReactionWeight> ReactionWeights { get; set; } = new(StringComparer.Ordinal);
 
     public bool SoundEnabled { get; set; } = true;
 
@@ -107,4 +129,16 @@ public sealed class AppSettings
     public SoundSettings Sounds { get; set; } = new();
 
     public HotkeySettings Hotkeys { get; set; } = new();
+
+    /// <summary>每日自动备份设置与统计（不打包素材），放在 backups 目录。</summary>
+    public bool AutoBackupEnabled { get; set; } = true;
+
+    /// <summary>自动备份保留份数（按天）。</summary>
+    public int AutoBackupKeepCount { get; set; } = 5;
+
+    /// <summary>启动后静默检查更新，有新版本时用托盘气泡提示一次。</summary>
+    public bool AutoCheckUpdate { get; set; }
+
+    /// <summary>已提示过更新提示的版本号，避免每次启动重复打扰。</summary>
+    public string LastNotifiedUpdateVersion { get; set; } = "";
 }

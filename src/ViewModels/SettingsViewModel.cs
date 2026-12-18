@@ -17,6 +17,8 @@ public sealed record ReminderStyleOption(ReminderStyle Value, string Label);
 
 public sealed record SnoozeOption(double Value, string Label);
 
+public sealed record KeepCountOption(int Value, string Label);
+
 public partial class SettingsViewModel : ObservableObject
 {
     private readonly SettingsService _settings;
@@ -35,6 +37,8 @@ public partial class SettingsViewModel : ObservableObject
     private readonly ReminderService _reminderService;
     private readonly AssetExportService _exportService;
     private readonly AssetCheckService _checkService;
+    private readonly AutoBackupService _autoBackupService;
+    private readonly DiagnosticService _diagnosticService;
     private readonly Action _openSettings;
     private readonly Action _exit;
     private readonly Action? _onAssetsChanged;
@@ -42,6 +46,7 @@ public partial class SettingsViewModel : ObservableObject
     private readonly Action? _resetPetPosition;
     private readonly Func<IReadOnlyList<string>>? _reloadHotkeys;
     private readonly Func<Point?>? _captureDockArea;
+    private readonly Action? _openStats;
 
     [ObservableProperty]
     private bool _wanderEnabled;
@@ -140,6 +145,27 @@ public partial class SettingsViewModel : ObservableObject
     private bool _isPetLocked;
 
     [ObservableProperty]
+    private bool _autoBackupEnabled;
+
+    [ObservableProperty]
+    private int _autoBackupKeepCount = 5;
+
+    [ObservableProperty]
+    private string _backupSummary = "";
+
+    [ObservableProperty]
+    private bool _autoCheckUpdate;
+
+    [ObservableProperty]
+    private AppThemeMode _themeMode;
+
+    [ObservableProperty]
+    private string _accentColor = ThemeService.DefaultAccentHex;
+
+    [ObservableProperty]
+    private double _masterVolume = 100;
+
+    [ObservableProperty]
     private string _assetSearchText = "";
 
     [ObservableProperty]
@@ -202,7 +228,26 @@ public partial class SettingsViewModel : ObservableObject
 
     public ObservableCollection<HotkeyOptionViewModel> Hotkeys { get; } = [];
 
+    public ObservableCollection<AccentOptionViewModel> AccentOptions { get; } = [];
+
     public PomodoroViewModel Pomodoro { get; }
+
+    public IReadOnlyList<KeepCountOption> KeepCountOptions { get; } =
+    [
+        new(3, "3 份"),
+        new(5, "5 份"),
+        new(7, "7 份"),
+        new(10, "10 份"),
+        new(15, "15 份"),
+        new(20, "20 份"),
+    ];
+
+    public IReadOnlyList<ThemeModeOption> ThemeModeOptions { get; } =
+    [
+        new(AppThemeMode.Dark, "深色"),
+        new(AppThemeMode.Light, "浅色"),
+        new(AppThemeMode.System, "跟随系统"),
+    ];
 
     public IReadOnlyList<SnoozeOption> SnoozeOptions { get; } =
     [
@@ -287,7 +332,7 @@ public partial class SettingsViewModel : ObservableObject
     private bool _isCheckingUpdates;
 
     public string VersionText =>
-        $"版本 {typeof(SettingsViewModel).Assembly.GetName().Version?.ToString(3) ?? "1.12.0"}";
+        $"版本 {typeof(SettingsViewModel).Assembly.GetName().Version?.ToString(3) ?? "1.13.0"}";
 
     public string SettingsPath => _settings.FilePath;
 
@@ -309,13 +354,16 @@ public partial class SettingsViewModel : ObservableObject
         ReminderService reminderService,
         AssetExportService exportService,
         AssetCheckService checkService,
+        AutoBackupService autoBackupService,
+        DiagnosticService diagnosticService,
         Action openSettings,
         Action exit,
         Action? onAssetsChanged = null,
         Action<ReminderDefinition>? previewReminder = null,
         Action? resetPetPosition = null,
         Func<IReadOnlyList<string>>? reloadHotkeys = null,
-        Func<Point?>? captureDockArea = null)
+        Func<Point?>? captureDockArea = null,
+        Action? openStats = null)
     {
         _settings = settings;
         _autoStartService = autoStart;
@@ -333,6 +381,8 @@ public partial class SettingsViewModel : ObservableObject
         _reminderService = reminderService;
         _exportService = exportService;
         _checkService = checkService;
+        _autoBackupService = autoBackupService;
+        _diagnosticService = diagnosticService;
         _openSettings = openSettings;
         _exit = exit;
         _onAssetsChanged = onAssetsChanged;
@@ -340,6 +390,7 @@ public partial class SettingsViewModel : ObservableObject
         _resetPetPosition = resetPetPosition;
         _reloadHotkeys = reloadHotkeys;
         _captureDockArea = captureDockArea;
+        _openStats = openStats;
 
         _wanderEnabled = settings.Current.WanderEnabled;
         _wanderSpeed = settings.Current.WanderSpeed;
@@ -372,11 +423,19 @@ public partial class SettingsViewModel : ObservableObject
         _quietHoursEnabled = settings.Current.QuietHoursEnabled;
         _quietStart = settings.Current.QuietStart;
         _quietEnd = settings.Current.QuietEnd;
+        _autoBackupEnabled = settings.Current.AutoBackupEnabled;
+        _autoBackupKeepCount = Math.Clamp(settings.Current.AutoBackupKeepCount, 1, 20);
+        _autoCheckUpdate = settings.Current.AutoCheckUpdate;
+        _themeMode = settings.Current.Theme;
+        _accentColor = settings.Current.AccentColor;
+        _masterVolume = Math.Clamp(settings.Current.Sounds.MasterVolume, 0, 100);
 
-        Pomodoro = new PomodoroViewModel(settings, pomodoroService, statsService);
+        Pomodoro = new PomodoroViewModel(settings, pomodoroService, statsService, openStats);
         BuildParticleOptions();
         BuildSoundSlots();
         BuildHotkeys();
+        BuildAccentOptions();
+        RefreshBackupSummary();
         _statsService.Changed += RefreshStats;
         RefreshStats();
 
@@ -412,6 +471,31 @@ public partial class SettingsViewModel : ObservableObject
         SoundSlots.Add(new SoundSlotViewModel(_settings, _soundService, SoundSlot.Click));
         SoundSlots.Add(new SoundSlotViewModel(_settings, _soundService, SoundSlot.Reminder));
         SoundSlots.Add(new SoundSlotViewModel(_settings, _soundService, SoundSlot.Pomodoro));
+    }
+
+    private void BuildAccentOptions()
+    {
+        AccentOptions.Clear();
+        foreach (var accent in ThemeService.Accents)
+        {
+            AccentOptions.Add(new AccentOptionViewModel(accent)
+            {
+                IsSelected = string.Equals(accent.Hex, AccentColor, StringComparison.OrdinalIgnoreCase),
+            });
+        }
+    }
+
+    private void RefreshAccentSelection()
+    {
+        foreach (var option in AccentOptions)
+        {
+            option.IsSelected = string.Equals(option.Hex, AccentColor, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    private void RefreshBackupSummary()
+    {
+        BackupSummary = AutoBackupFormatter.Summary(_autoBackupService.List());
     }
 
     private void BuildHotkeys()
@@ -596,14 +680,21 @@ public partial class SettingsViewModel : ObservableObject
                 continue;
             }
 
-            var target = isCustom ? customGroup : builtinGroup;
-            target.Items.Add(new ReactionOptionViewModel
+            System.Windows.Media.ImageSource? preview = null;
+            try
             {
-                Id = reaction.Id,
-                Name = reaction.Name,
-                DetailText = detail,
-                IsCustom = isCustom,
-            });
+                preview = reaction.OverrideFrames is { Count: > 0 } frames
+                    ? frames[0].Image
+                    : reaction.OverrideSequence?.LoadFrame(0)?.Image;
+            }
+            catch
+            {
+                // 缩略图读取失败时回退到形象预览
+            }
+
+            preview ??= pet.PreviewImage;
+            var target = isCustom ? customGroup : builtinGroup;
+            target.Items.Add(new ReactionOptionViewModel(_settings, reaction.Id, reaction.Name, detail, isCustom, preview));
         }
 
         if (builtinGroup.Count > 0)
@@ -949,6 +1040,222 @@ public partial class SettingsViewModel : ObservableObject
 
         _settings.Current.QuietEnd = value;
         _settings.ApplyChange();
+    }
+
+    partial void OnAutoBackupEnabledChanged(bool value)
+    {
+        if (_settings.Current.AutoBackupEnabled == value)
+        {
+            return;
+        }
+
+        _settings.Current.AutoBackupEnabled = value;
+        _settings.ApplyChange();
+        RefreshBackupSummary();
+    }
+
+    partial void OnAutoBackupKeepCountChanged(int value)
+    {
+        var clamped = Math.Clamp(value, 1, 20);
+        if (clamped != value)
+        {
+            AutoBackupKeepCount = clamped;
+            return;
+        }
+
+        if (_settings.Current.AutoBackupKeepCount == clamped)
+        {
+            return;
+        }
+
+        _settings.Current.AutoBackupKeepCount = clamped;
+        _settings.ApplyChange();
+        _autoBackupService.Prune();
+        RefreshBackupSummary();
+    }
+
+    partial void OnAutoCheckUpdateChanged(bool value)
+    {
+        if (_settings.Current.AutoCheckUpdate == value)
+        {
+            return;
+        }
+
+        _settings.Current.AutoCheckUpdate = value;
+        _settings.ApplyChange();
+    }
+
+    partial void OnThemeModeChanged(AppThemeMode value)
+    {
+        if (_settings.Current.Theme == value)
+        {
+            return;
+        }
+
+        _settings.Current.Theme = value;
+        _settings.ApplyChange();
+    }
+
+    partial void OnAccentColorChanged(string value)
+    {
+        if (string.Equals(_settings.Current.AccentColor, value, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        _settings.Current.AccentColor = value;
+        _settings.ApplyChange();
+        RefreshAccentSelection();
+    }
+
+    partial void OnMasterVolumeChanged(double value)
+    {
+        var clamped = Math.Clamp(Math.Round(value), 0, 100);
+        if (Math.Abs(clamped - value) > 0.001)
+        {
+            _masterVolume = clamped;
+            OnPropertyChanged(nameof(MasterVolume));
+        }
+
+        var sounds = _settings.Current.Sounds;
+        if (Math.Abs(sounds.MasterVolume - clamped) <= 0.001)
+        {
+            return;
+        }
+
+        sounds.MasterVolume = clamped;
+        _settings.ApplyChange();
+    }
+
+    [RelayCommand]
+    private void SetAccent(string? hex)
+    {
+        if (string.IsNullOrWhiteSpace(hex))
+        {
+            return;
+        }
+
+        AccentColor = hex.Trim().ToUpperInvariant();
+    }
+
+    [RelayCommand]
+    private async Task ExportStatsCsv()
+    {
+        var path = _dialogs.SaveCsvFile($"DesktopPet-Stats-{DateTime.Now:yyyyMMdd}.csv");
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return;
+        }
+
+        try
+        {
+            var count = _statsService.ExportCsv(path, 30);
+            StatusMessage = $"已导出统计（最近 {count} 天）：{path}";
+            LogService.Info($"导出统计 CSV：{path}，天数={count}");
+            MessageBox.Show($"统计已导出到：\n{path}\n\n可直接用 Excel 打开。", "导出统计", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            ShowError("导出统计失败", ex);
+        }
+    }
+
+    [RelayCommand]
+    private void OpenStats()
+    {
+        _openStats?.Invoke();
+    }
+
+    [RelayCommand]
+    private void BackupNow()
+    {
+        try
+        {
+            var path = _autoBackupService.Create();
+            RefreshBackupSummary();
+            StatusMessage = $"已创建自动备份：{Path.GetFileName(path)}";
+        }
+        catch (Exception ex)
+        {
+            ShowError("创建自动备份失败", ex);
+        }
+    }
+
+    [RelayCommand]
+    private void OpenBackupFolder()
+    {
+        OpenFolderSafe(() => _autoBackupService.BackupDirectory);
+    }
+
+    [RelayCommand]
+    private void RestoreAutoBackup()
+    {
+        var latest = _autoBackupService.Latest;
+        var path = _dialogs.PickBackupFile(_autoBackupService.BackupDirectory);
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return;
+        }
+
+        if (latest != null && Path.GetFullPath(path) == Path.GetFullPath(latest.Path))
+        {
+            var confirmLatest = MessageBox.Show(
+                $"确定从最近的自动备份恢复吗？\n备份时间：{latest.TimeText}\n\n恢复会覆盖当前设置与统计（自动备份不包含素材）。",
+                "恢复自动备份",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question);
+            if (confirmLatest != MessageBoxResult.Yes)
+            {
+                return;
+            }
+        }
+
+        RestoreBackupFromPath(path);
+    }
+
+    [RelayCommand]
+    private void ExportSettingsOnly()
+    {
+        var defaultName = $"DesktopPet-Settings-{DateTime.Now:yyyyMMdd-HHmm}.zip";
+        var path = _dialogs.SaveZipFile(defaultName, "导出设置（轻量）");
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return;
+        }
+
+        try
+        {
+            _backupService.ExportSettingsOnly(path);
+            StatusMessage = $"已导出设置（轻量）：{path}";
+            LogService.Info($"导出轻量设置：{path}");
+            MessageBox.Show($"已导出设置与统计（不含素材）：\n{path}", "导出设置", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            ShowError("导出设置失败", ex);
+        }
+    }
+
+    [RelayCommand]
+    private void ExportDiagnostic()
+    {
+        var defaultName = $"DesktopPet-Diag-{DateTime.Now:yyyyMMdd-HHmm}.zip";
+        var path = _dialogs.SaveZipFile(defaultName, "导出诊断包");
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return;
+        }
+
+        try
+        {
+            _diagnosticService.Export(path);
+            StatusMessage = $"已导出诊断包：{path}";
+            MessageBox.Show($"诊断包已导出到：\n{path}\n\n包含最近日志、脱敏后的设置与统计摘要，可直接附在问题反馈中。", "导出诊断包", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            ShowError("导出诊断包失败", ex);
+        }
     }
 
     partial void OnAssetSearchTextChanged(string value)
@@ -1796,6 +2103,111 @@ public partial class SettingsViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private void ImportReactions()
+    {
+        if (_library.Pets.Count == 0)
+        {
+            MessageBox.Show("请先导入素材包或自定义形象，再为其添加点击动作。", "批量导入动作", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var paths = _dialogs.PickImageFiles();
+        if (paths == null || paths.Length == 0)
+        {
+            return;
+        }
+
+        ImportReactionsFromPaths(paths);
+    }
+
+    [RelayCommand]
+    private void ImportReactionFolder()
+    {
+        if (_library.Pets.Count == 0)
+        {
+            MessageBox.Show("请先导入素材包或自定义形象，再为其添加点击动作。", "从文件夹导入动作", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var folder = _dialogs.PickFolder("选择包含动作图片 / GIF 的文件夹（只取该文件夹内的图片）");
+        if (string.IsNullOrWhiteSpace(folder))
+        {
+            return;
+        }
+
+        try
+        {
+            var files = Directory.GetFiles(folder)
+                .Where(f => IsImageFile(f))
+                .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            if (files.Length == 0)
+            {
+                StatusMessage = "该文件夹内没有 PNG / JPG / BMP / GIF 图片";
+                return;
+            }
+
+            ImportReactionsFromPaths(files);
+        }
+        catch (Exception ex)
+        {
+            ShowError("读取动作文件夹失败", ex);
+        }
+    }
+
+    private static bool IsImageFile(string path)
+    {
+        var ext = Path.GetExtension(path).ToLowerInvariant();
+        return ext is ".png" or ".jpg" or ".jpeg" or ".bmp" or ".gif";
+    }
+
+    public bool ImportReactionsFromPaths(IEnumerable<string> paths)
+    {
+        var ok = 0;
+        var failed = 0;
+        var petName = CurrentPetName;
+        foreach (var path in paths)
+        {
+            if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+            {
+                failed++;
+                continue;
+            }
+
+            try
+            {
+                _manager.ImportReaction(path, _selectedPetId);
+                ok++;
+            }
+            catch (Exception ex)
+            {
+                failed++;
+                LogService.Warn($"批量导入动作失败：文件={Path.GetFileName(path)}，原因={ex.Message}");
+            }
+        }
+
+        if (ok == 0)
+        {
+            StatusMessage = failed > 0 ? $"批量导入动作失败：{failed} 个文件无法导入（详见日志）" : "没有可导入的文件";
+            if (failed > 0)
+            {
+                MessageBox.Show("选中的文件都无法作为动作导入，请确认是有效的 PNG / JPG / BMP / GIF 图片。", "批量导入动作", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+
+            return false;
+        }
+
+        _settings.ApplyChange();
+        RebuildCollections();
+        _onAssetsChanged?.Invoke();
+        StatusMessage = failed == 0
+            ? $"已为「{petName}」导入 {ok} 个自定义动作"
+            : $"已为「{petName}」导入 {ok} 个动作，{failed} 个失败（详见日志）";
+        LogService.Info($"批量导入自定义动作：目标形象={_selectedPetId}，成功={ok}，失败={failed}");
+        return true;
+    }
+
+    [RelayCommand]
     private void DeleteReaction(string? id)
     {
         if (string.IsNullOrEmpty(id))
@@ -1812,6 +2224,8 @@ public partial class SettingsViewModel : ObservableObject
 
         var isCustom = IsCustomReactionId(id);
         _manager.RemoveReaction(id);
+        _settings.Current.DisabledReactionIds.Remove(id);
+        _settings.Current.ReactionWeights.Remove(id);
         _settings.ApplyChange();
         RebuildCollections();
         StatusMessage = isCustom
@@ -1961,6 +2375,11 @@ public partial class SettingsViewModel : ObservableObject
             return;
         }
 
+        RestoreBackupFromPath(path);
+    }
+
+    private void RestoreBackupFromPath(string path)
+    {
         try
         {
             var result = _backupService.Restore(path);
@@ -2015,7 +2434,15 @@ public partial class SettingsViewModel : ObservableObject
         QuietHoursEnabled = s.QuietHoursEnabled;
         QuietStart = s.QuietStart;
         QuietEnd = s.QuietEnd;
+        AutoBackupEnabled = s.AutoBackupEnabled;
+        AutoBackupKeepCount = Math.Clamp(s.AutoBackupKeepCount <= 0 ? 5 : s.AutoBackupKeepCount, 1, 20);
+        AutoCheckUpdate = s.AutoCheckUpdate;
+        ThemeMode = s.Theme;
+        AccentColor = s.AccentColor;
+        MasterVolume = Math.Clamp(s.Sounds.MasterVolume, 0, 100);
         AutoStart = _autoStartService.IsEnabled();
+        RefreshBackupSummary();
+        RefreshAccentSelection();
 
         Reminders.Clear();
         foreach (var definition in s.Reminders)

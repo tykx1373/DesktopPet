@@ -281,7 +281,7 @@ public partial class PetViewModel : ObservableObject
             return;
         }
 
-        var reactions = pet.Reactions;
+        var reactions = EnabledReactions(pet);
         // 有一定概率只做拉伸 / 压扁 / 弹性晃动等身体互动，不换图片
         if (_random.NextDouble() < 0.4 || reactions.Count == 0)
         {
@@ -297,15 +297,103 @@ public partial class PetViewModel : ObservableObject
             return;
         }
 
-        var index = _random.Next(reactions.Count);
-        if (reactions.Count > 1 && index == _lastReactionIndex)
+        var picked = PickWeighted(reactions, _lastReactionIndex);
+        if (picked == null)
         {
-            index = (index + 1) % reactions.Count;
+            return;
         }
 
-        _lastReactionIndex = index;
+        var pickedIndex = reactions.IndexOf(picked);
+        _lastReactionIndex = pickedIndex;
         RequestParticles(ParticleKind.Sparkle);
-        BeginReaction(reactions[index], clickFallback: true);
+        BeginReaction(picked, clickFallback: true);
+    }
+
+    /// <summary>当前形象未被停用的点击动作（停用的动作不参与随机与自动互动）。</summary>
+    private List<ReactionDefinition> EnabledReactions(PetDefinition pet)
+    {
+        var disabled = _settings.Current.DisabledReactionIds;
+        if (disabled.Count == 0)
+        {
+            return pet.Reactions.ToList();
+        }
+
+        return pet.Reactions.Where(r => !disabled.Contains(r.Id)).ToList();
+    }
+
+    /// <summary>按权重（较少 0.4 / 普通 1 / 常驻 2.2）从候选动作中挑选，尽量避开上一次播过的动作。</summary>
+    private ReactionDefinition? PickWeighted(List<ReactionDefinition> candidates, int avoidIndex = -1)
+    {
+        if (candidates.Count == 0)
+        {
+            return null;
+        }
+
+        if (candidates.Count == 1)
+        {
+            return candidates[0];
+        }
+
+        var weights = candidates.Select(r => ReactionWeightOf(_settings.Current, r.Id)).ToList();
+        var pick = WeightedIndex(weights, _random.NextDouble());
+        if (pick == avoidIndex)
+        {
+            // 跳过刚播过的动作：在其余动作中按相对权重再选一次
+            var altWeights = weights.ToList();
+            altWeights[avoidIndex] = 0;
+            pick = WeightedIndex(altWeights, _random.NextDouble());
+        }
+
+        return pick >= 0 ? candidates[pick] : candidates[_random.Next(candidates.Count)];
+    }
+
+    public static double ReactionWeightOf(AppSettings settings, string reactionId)
+    {
+        var weight = settings.ReactionWeights != null && settings.ReactionWeights.TryGetValue(reactionId, out var stored)
+            ? stored
+            : ReactionWeight.Normal;
+        return weight switch
+        {
+            ReactionWeight.Low => 0.4,
+            ReactionWeight.High => 2.2,
+            _ => 1.0,
+        };
+    }
+
+    /// <summary>按权重数组与 [0,1) 随机数取索引；所有权重均为 0 时返回 -1。</summary>
+    public static int WeightedIndex(IReadOnlyList<double> weights, double roll)
+    {
+        double total = 0;
+        for (var i = 0; i < weights.Count; i++)
+        {
+            total += Math.Max(0, weights[i]);
+        }
+
+        if (total <= 0)
+        {
+            return -1;
+        }
+
+        var target = Math.Clamp(roll, 0, 0.999999) * total;
+        double acc = 0;
+        for (var i = 0; i < weights.Count; i++)
+        {
+            acc += Math.Max(0, weights[i]);
+            if (target < acc)
+            {
+                return i;
+            }
+        }
+
+        for (var i = weights.Count - 1; i >= 0; i--)
+        {
+            if (weights[i] > 0)
+            {
+                return i;
+            }
+        }
+
+        return -1;
     }
 
 
@@ -327,7 +415,7 @@ public partial class PetViewModel : ObservableObject
             return;
         }
 
-        var reactions = pet.Reactions;
+        var reactions = EnabledReactions(pet);
         if (reactions.Count == 0)
         {
             return;
@@ -343,12 +431,11 @@ public partial class PetViewModel : ObservableObject
             }
         }
 
-        if (candidates.Count == 0)
+        var picked = PickWeighted(candidates);
+        if (picked != null)
         {
-            return;
+            BeginReaction(picked);
         }
-
-        BeginReaction(candidates[_random.Next(candidates.Count)]);
     }
 
     private void BeginReaction(ReactionDefinition reaction, bool clickFallback = false)
@@ -635,7 +722,7 @@ public partial class PetViewModel : ObservableObject
         {
             _nextEdgeAction = _animTime + 18.0 + _random.NextDouble() * 22.0;
             var edgeReaction = pet.Reactions.FirstOrDefault(r => r.Id == pet.EdgeReactionId);
-            if (edgeReaction != null)
+            if (edgeReaction != null && !_settings.Current.DisabledReactionIds.Contains(edgeReaction.Id))
             {
                 BeginReaction(edgeReaction);
             }
