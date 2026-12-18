@@ -46,7 +46,7 @@ bin\Release\net10.0-windows\DesktopPet.exe --selftest
 ├── CHANGELOG.md                    # 更新日志
 ├── docs/                           # 使用说明 / 素材 / FAQ / 开发文档
 ├── assets/
-│   ├── app.ico                     # 通用宠物爪印图标（暖橙渐变 + 星光，不绑定特定角色）
+│   ├── app.ico                     # 应用图标（薄荷果冻桌宠精灵，深蓝底 + 星星 + 指针尾巴）
 │   └── builtin/                    # 内置 dot 画风奶蛙素材（manifest.json + pets / reactions / audio）
 │       ├── manifest.json
 │       ├── files.txt               # 内置资源释放清单
@@ -120,14 +120,14 @@ dotnet publish DesktopPet.csproj -c Release -r win-x64 --self-contained true `
   -o dist/publish
 ```
 
-4. 便携版：把 `dist/publish/DesktopPet.exe` 压缩为 `dist/DesktopPet-Portable-<版本>-win-x64.zip`（如 `DesktopPet-Portable-1.13.0-win-x64.zip`），用 `Compress-Archive -CompressionLevel Optimal`。
+4. 便携版：把 `dist/publish/DesktopPet.exe` 压缩为 `dist/DesktopPet-Portable-<版本>-win-x64.zip`（如 `DesktopPet-Portable-1.13.1-win-x64.zip`），用 `Compress-Archive -CompressionLevel Optimal`。
 5. 安装包（需安装 Inno Setup 6）：
 
 ```powershell
 & "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" installer\DesktopPet.iss
 ```
 
-生成 `dist/DesktopPet-Setup-<版本>.exe`（如 `DesktopPet-Setup-1.13.0.exe`）：为所有用户安装到 `C:\Program Files\DesktopPet`，创建开始菜单快捷方式，可选桌面快捷方式与开机自启，带卸载项。安装脚本中 `PrivilegesRequired=admin` 与 HKCU 自启项混用会出现 Inno Setup 提示，属预期现象。
+生成 `dist/DesktopPet-Setup-<版本>.exe`（如 `DesktopPet-Setup-1.13.1.exe`）：为所有用户安装到 `C:\Program Files\DesktopPet`，创建开始菜单快捷方式，可选桌面快捷方式与开机自启，带卸载项。安装脚本中 `PrivilegesRequired=admin` 与 HKCU 自启项混用会出现 Inno Setup 提示，属预期现象。
 
 6. 素材包另行分发（**不在本仓库内**）：`dist/DesktopPet-PetPack-1.2.0.zip`（仅包含额外形象素材，不含已内置的奶蛙）。
 7. 冒烟启动发布版 `dist/publish/DesktopPet.exe --settings`，确认版本号、日志与主题 / 渲染 Tier 正常；随后提交、打标签并推送，创建 GitHub Release 上传两个附件，最后删除 `dist/publish`、`bin\Release\net10.0-windows\win-x64` 与临时文件。
