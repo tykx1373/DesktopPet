@@ -326,7 +326,7 @@ public partial class SettingsViewModel : ObservableObject
 
     public const string ChangelogUrl = "https://github.com/tykx1373/DesktopPet/blob/main/CHANGELOG.md";
 
-    public const string ReadmeUrl = "https://github.com/tykx1373/DesktopPet#readme";
+    public const string ReadmeUrl = "https://github.com/tykx1373/DesktopPet/blob/main/docs/usage.md";
 
     [ObservableProperty]
     private bool _isCheckingUpdates;
