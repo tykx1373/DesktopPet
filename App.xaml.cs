@@ -158,6 +158,12 @@ public partial class App : Application
             () => _petWindow?.GetPetCenterDip(),
             ShowStatsWindow);
         _settingsWindow = new SettingsWindow(_settingsViewModel);
+        // 桌宠窗口最先创建，WPF 会把它自动当作 Application.MainWindow；
+        // 而 WPF-UI 切换主题时会对 MainWindow 调用 WindowBackgroundManager 施加 DWM 背景/暗色标题栏，
+        // 透明分层的桌宠窗口一旦被处理就会变成不透明的主题底色块挡住桌面。
+        // 这里把主窗口改为设置窗口（隐藏时也先创建句柄），让 WPF-UI 的主题副作用落在正常窗口上。
+        MainWindow = _settingsWindow;
+        new System.Windows.Interop.WindowInteropHelper(_settingsWindow).EnsureHandle();
         _pomodoroWindow = new PomodoroWindow(_settingsViewModel.Pomodoro);
         _statsWindow = new StatsWindow(new StatsViewModel(_settings, _stats, dialogs));
         _petWindow.PomodoroRequested = ShowPomodoroWindow;

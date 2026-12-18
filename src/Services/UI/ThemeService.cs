@@ -13,6 +13,8 @@ public static class ThemeService
 {
     public const string DefaultAccentHex = "#60A5FA";
 
+    private static bool? _appliedIsLight;
+
     public static IReadOnlyList<AccentOption> Accents { get; } =
     [
         new("天空蓝", "#60A5FA", Color.FromRgb(0x60, 0xA5, 0xFA)),
@@ -83,13 +85,19 @@ public static class ThemeService
         var accent = ParseColor(accentHex, Color.FromRgb(0x60, 0xA5, 0xFA));
         var theme = isLight ? ApplicationTheme.Light : ApplicationTheme.Dark;
 
-        try
+        // 只有明暗主题真正变化时才重新加载 WPF-UI 主题字典：重复加载既无必要，还会顺带改写顶层窗口背景
+        // （桌宠这类 AllowsTransparency 窗口会被刷成不透明色块）。仅切换强调色时由 AccentColorManager 与自绘画刷更新即可。
+        if (_appliedIsLight != isLight)
         {
-            ApplicationThemeManager.Apply(theme);
-        }
-        catch
-        {
-            // 主题切换失败时保持当前主题
+            try
+            {
+                ApplicationThemeManager.Apply(theme);
+                _appliedIsLight = isLight;
+            }
+            catch
+            {
+                // 主题切换失败时保持当前主题
+            }
         }
 
         try
