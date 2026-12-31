@@ -662,8 +662,9 @@ public partial class SettingsViewModel : ObservableObject
             return;
         }
 
-        var builtinGroup = new ReactionGroupViewModel("内置动作");
-        var customGroup = new ReactionGroupViewModel("自定义动作");
+        var expandGroups = !string.IsNullOrWhiteSpace(AssetSearchText);
+        var builtinGroup = new ReactionGroupViewModel("内置动作", expandGroups);
+        var customGroup = new ReactionGroupViewModel("自定义动作", expandGroups);
         foreach (var reaction in pet.Reactions)
         {
             var isCustom = IsCustomReactionId(reaction.Id);
