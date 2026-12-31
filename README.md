@@ -6,6 +6,8 @@
 
 基于 C# / .NET 10 / WPF 的 2D 桌面宠物程序，使用 WPF-UI 提供 Fluent 界面（深色 / 浅色 / 跟随系统），CommunityToolkit.Mvvm 实现 MVVM。
 
+> **AI 辅助说明**：本项目由 AI 辅助完成，并经作者审核与测试。
+
 > 项目地址：[tykx1373/DesktopPet](https://github.com/tykx1373/DesktopPet)　·　[下载最新版本](https://github.com/tykx1373/DesktopPet/releases/latest)　·　[反馈问题](https://github.com/tykx1373/DesktopPet/issues/new/choose)
 
 > **素材声明**：本仓库与程序内置 dot 画风奶蛙示例形象素材（位于 `assets/builtin/`）；其余角色素材不内置，需通过素材包（`.zip`）或「自定义」功能由用户自行导入。所有素材的版权归各自权利人及原作者所有，仅供个人非商业使用，请勿商用或二次分发。
